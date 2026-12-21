@@ -33,9 +33,9 @@ public final class Altar {
     private Altar() {}
 
     private enum Part {
-        CORE("sb_core",     () -> Items.NETHER_STAR,           0.50, 1.62, 0.50, "Nether Star"),
-        STEEL("sb_steel",   () -> SoulbladeMod.ENERGY_STEEL,   0.14, 1.40, 0.50, "Energy Steel"),
-        HANDLE("sb_handle", () -> SoulbladeMod.ENERGY_HANDLE,  0.86, 1.40, 0.50, "Energy Handle");
+        CORE("sb_core",     () -> Items.NETHER_STAR,           0.66, 1.62, 0.50, "Nether Star"),
+        STEEL("sb_steel",   () -> SoulbladeMod.ENERGY_STEEL,   0.66, 1.40, 0.20, "Energy Steel"),
+        HANDLE("sb_handle", () -> SoulbladeMod.ENERGY_HANDLE,  0.66, 1.40, 0.80, "Energy Handle");
 
         final String tag;
         final Supplier<Item> item;

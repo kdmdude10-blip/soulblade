@@ -14,40 +14,53 @@ public final class EnergyRules {
     public static final int HOGLIN_PIGLIN = 3;
     public static final int ENDERMAN = 5;
 
-    // Passive energy: +REGEN_AMOUNT every REGEN_INTERVAL_TICKS, but only up to PASSIVE_CAP percent.
-    // Kills can push you far past that, with no limit.
-    public static final int REGEN_INTERVAL_TICKS = 100;   // 5 seconds
+    // ---- Passive recovery (percent) ----
+    // Normal: +1 every 5 s. Standing still for 5 s: +1 every 1 s. Sleeping in a bed: +1 every 0.25 s.
+    // Passive gain only fills you up to PASSIVE_CAP; kills can push you far past it.
+    public static final int REGEN_INTERVAL_TICKS = 100;
+    public static final int REGEN_STILL_INTERVAL_TICKS = 20;
+    public static final int REGEN_SLEEP_INTERVAL_TICKS = 5;
+    public static final int STILL_TICKS_NEEDED = 100;
     public static final int REGEN_AMOUNT = 1;
     public static final int PASSIVE_CAP = 100;
 
-    // Slash
-    public static final int MIN_ENERGY_TO_FIRE = 10;      // need at least this much energy to fire
-    public static final int FULL_CHARGE_TICKS = 100;      // hold right click this long (5 s) for full power
-    public static final double MIN_CHARGE_FRACTION = 0.15; // a quick tap still does this much of the full damage
-    public static final int COST_MIN = 10;                // energy spent by a quick tap
-    public static final int COST_FULL = 30;               // energy spent by a full charge
+    // ---- Slash charging (all controlled by how long you hold right click) ----
+    public static final int MIN_ENERGY_TO_FIRE = 10;    // need at least this much energy to start charging
+    public static final int STEP_TICKS = 10;            // every 0.5 s of holding is one "step"
+    public static final int FULL_CHARGE_TICKS = 100;    // 5 s = 20 hearts (used by the HUD bar)
+    public static final int MAX_STEPS = 40;             // safety cap: 20 s of charge
+    public static final double ENERGY_PER_HEART = 1.5;  // how much energy each heart of damage costs
+    public static final double MAX_RANGE = 100.0;
     public static final int COOLDOWN_TICKS = 15;
 
-    /** Full-power damage in hearts for a given energy percent: 10% = 3, 50% = 15, 100% = 25, then +1 heart per extra 10%. */
-    public static float hearts(double e) {
-        if (e <= 10) return 3.0f;
-        if (e <= 50) return (float) (3.0 + (e - 10) / 40.0 * 12.0);
-        if (e <= 100) return (float) (15.0 + (e - 50) / 50.0 * 10.0);
-        return (float) (25.0 + (e - 100) * 0.1);
+    public static int stepsFor(int heldTicks) { return heldTicks / STEP_TICKS; }
+
+    /** The most steps your energy can pay for (cost per step = 2 hearts = 3 energy). Unlimited mode ignores energy. */
+    public static int maxStepsAffordable(int energy, boolean unlimited) {
+        if (unlimited) return MAX_STEPS;
+        return Math.min(MAX_STEPS, (int) (energy / (2.0 * ENERGY_PER_HEART)));
     }
 
-    /** How far a full-power slash flies, in blocks. Weak slashes don't go as far. */
-    public static double slashRange(double e) {
-        if (e <= 100) return 7.0 + (Math.max(e, 10) - 10) / 90.0 * 15.0;   // 7 blocks at 10%, 22 at 100%
-        return Math.min(45.0, 22.0 + (e - 100) * 0.05);
+    /** The step you actually get: how long you held, limited by what your energy can pay for. */
+    public static int effectiveSteps(int heldTicks, int energy, boolean unlimited) {
+        return Math.min(stepsFor(heldTicks), maxStepsAffordable(energy, unlimited));
     }
 
-    /** Size of the crescent (just visual and hit width). */
-    public static double slashRadius(double e) {
-        double r = 2.0 + 1.6 * Math.min(e, 100) / 100.0;
-        if (e > 100) r += Math.min(1.5, (e - 100) * 0.005);
-        return r;
+    /** 1s = 4 hearts, 1.5s = 6, 2s = 8 ... +2 hearts every 0.5 s, 5s = 20 hearts. A quick tap is 1 heart. */
+    public static float hearts(int steps) { return steps <= 0 ? 1.0f : 2.0f * steps; }
+
+    /** 1s = 5 blocks, 1.5s = 10, 2s = 15 ... +5 blocks every 0.5 s, 5s = 45 blocks. */
+    public static double range(int steps) {
+        if (steps <= 0) return 2.5;
+        if (steps == 1) return 3.0;
+        return Math.min(MAX_RANGE, 5.0 * (steps - 1));
     }
+
+    /** Size of the crescent (visual and hit width). */
+    public static double radius(int steps) { return Math.min(7.0, 1.8 + 0.12 * hearts(steps)); }
+
+    /** Energy the shot costs. */
+    public static int cost(int steps) { return (int) Math.ceil(hearts(steps) * ENERGY_PER_HEART); }
 
     public static int energyFor(LivingEntity e) {
         EntityType<?> type = e.getType();

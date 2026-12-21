@@ -4,9 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,9 +15,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Hold right click with the sword to charge. Let go to fire.
- * Damage depends on your energy (10% = 3 hearts, 50% = 15, 100% = 25, and it keeps growing)
- * and is scaled by how long you held (5 seconds = full power).
+ * Hold right click with the sword to charge, let go to fire.
+ * Every 0.5 s of holding adds 2 hearts of damage and 5 blocks of range:
+ *   1 s = 4 hearts / 5 blocks, 1.5 s = 6 hearts / 10 blocks ... 5 s = 20 hearts / 45 blocks.
+ * You can keep charging past 5 s as long as your energy can pay for it.
  */
 public final class SwordCharge {
     private SwordCharge() {}
@@ -30,18 +31,7 @@ public final class SwordCharge {
             boolean using = p.isUsingItem() && p.getUseItem().getItem() instanceof SoulGreatsword;
             if (using) {
                 int t = CHARGE.merge(id, 1, Integer::sum);
-                ServerLevel level = (ServerLevel) p.level();
-                if (t % 4 == 0) {
-                    double spread = 0.35 + 0.5 * Math.min(1.0, t / (double) EnergyRules.FULL_CHARGE_TICKS);
-                    level.sendParticles(ParticleTypes.WAX_ON, p.getX(), p.getY() + 1.0, p.getZ(),
-                            2, spread, 0.6, spread, 0.0);
-                }
-                if (t == EnergyRules.FULL_CHARGE_TICKS) {
-                    level.playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
-                            SoundSource.PLAYERS, 1.0f, 1.6f);
-                    level.sendParticles(ParticleTypes.WAX_ON, p.getX(), p.getY() + 1.0, p.getZ(),
-                            30, 0.6, 0.8, 0.6, 0.0);
-                }
+                chargeFeedback(p, t);
             } else if (CHARGE.containsKey(id)) {
                 int ticks = CHARGE.remove(id);
                 ItemStack sword = heldSword(p);
@@ -49,6 +39,23 @@ public final class SwordCharge {
             }
         }
         CHARGE.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+    }
+
+    private static void chargeFeedback(ServerPlayer p, int t) {
+        if (t % EnergyRules.STEP_TICKS != 0) return;
+        int held = EnergyRules.stepsFor(t);
+        if (held < 1) return;
+        PlayerEnergy e = PlayerEnergy.get(p);
+        int afford = EnergyRules.maxStepsAffordable(e.energy(), e.unlimited());
+        ServerLevel level = (ServerLevel) p.level();
+        if (held <= afford) {
+            float pitch = Math.min(2.0f, 0.7f + 0.07f * held);
+            level.playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, pitch);
+            level.sendParticles(ParticleTypes.WAX_ON, p.getX(), p.getY() + 1.0, p.getZ(),
+                    6 + held, 0.5, 0.7, 0.5, 0.0);
+        } else if (held == afford + 1) {
+            p.displayClientMessage(Component.literal("Max charge for your energy").withStyle(ChatFormatting.GOLD), true);
+        }
     }
 
     private static ItemStack heldSword(ServerPlayer p) {
@@ -65,18 +72,15 @@ public final class SwordCharge {
             return;
         }
 
-        double energy = e.unlimited() ? Math.max(e.energy(), 100) : e.energy();
-        double c = Math.min(1.0, heldTicks / (double) EnergyRules.FULL_CHARGE_TICKS);
-        double power = EnergyRules.MIN_CHARGE_FRACTION + (1.0 - EnergyRules.MIN_CHARGE_FRACTION) * c;
-
-        float hearts = EnergyRules.hearts(energy);
-        float damage = (float) (hearts * 2.0 * power);                       // 1 heart = 2 health
-        double range = EnergyRules.slashRange(energy) * (0.4 + 0.6 * c);
-        double radius = EnergyRules.slashRadius(energy) * (0.6 + 0.4 * c);
-        int cost = (int) Math.round(EnergyRules.COST_MIN + (EnergyRules.COST_FULL - EnergyRules.COST_MIN) * c);
+        int steps = EnergyRules.effectiveSteps(heldTicks, e.energy(), e.unlimited());
+        float hearts = EnergyRules.hearts(steps);
+        float damage = hearts * 2.0f;                       // 1 heart = 2 health
+        double range = EnergyRules.range(steps);
+        double radius = EnergyRules.radius(steps);
+        int cost = EnergyRules.cost(steps);
 
         PlayerEnergy.spend(p, cost);
-        SlashWaves.spawn((ServerLevel) p.level(), p, damage, range, radius);
+        SlashWaves.spawn((ServerLevel) p.level(), p, damage, range, radius, e.angle());
         p.getCooldowns().addCooldown(sword, EnergyRules.COOLDOWN_TICKS);
     }
 }

@@ -54,9 +54,11 @@ public class SoulGreatsword extends Item {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext ctx, TooltipDisplay display,
                                 Consumer<Component> tip, TooltipFlag flag) {
-        tip.accept(Component.literal("Hold right click to charge (5 seconds = full power), release to fire")
+        tip.accept(Component.literal("Hold right click to charge, release to fire")
                 .withStyle(ChatFormatting.GOLD));
-        tip.accept(Component.literal("Needs 10% energy. More energy = more damage.")
+        tip.accept(Component.literal("Every 0.5s held: +2 hearts, +5 blocks (1s = 4 hearts, 5s = 20)")
+                .withStyle(ChatFormatting.GRAY));
+        tip.accept(Component.literal("Press G to change the slash angle")
                 .withStyle(ChatFormatting.GRAY));
     }
 }

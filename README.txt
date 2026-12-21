@@ -1,19 +1,22 @@
 Soulblade - Fabric, Minecraft 1.21.11
 
-ENERGY (in percent, no upper limit)
-  Kill things (with anything) to gain energy: farm animals 2, hostile mobs 4, hoglins/piglins 3, endermen 5.
-  Energy also trickles in over time, but only up to 100%. Kills can push you far past 100%.
-  The energy bar is in the top right. The white tick marks the 10% you need to fire.
+ENERGY (percent, no upper limit)
+  Kills: farm animals +2, hostile mobs +4, hoglins/piglins +3, endermen +5.
+  Passive recovery (only up to 100%): +1 every 5 s normally, +1 every 1 s after standing still for 5 s,
+  and +1 every 0.25 s while sleeping in a bed.
+  The energy panel is in the top right. The white tick marks the 10% you need to start charging.
   /soulenergy unlimited    toggles infinite energy for you
   /soulenergy fill         brings you up to 100%
-  /soulenergy add <n>      adds n percent (use a negative number to remove)
+  /soulenergy add <n>      adds n percent (negative removes)
 
-THE SLASH (gold cleave)
-  Hold right click with the sword to charge; let go to fire. Hold 5 seconds for full power.
-  You need at least 10% energy. Damage depends on your energy at the moment you fire:
-     10% = 3 hearts    50% = 15 hearts    100% = 25 hearts    and +1 heart for every extra 10%
-  A short tap does much less damage and goes less far. Weak energy also means a shorter slash.
-  Each shot costs 10 energy (quick tap) up to 30 (full charge).
+THE SLASH (gold cleave) - controlled by how long you hold right click
+  Every 0.5 s you hold adds 2 hearts of damage and 5 blocks of range:
+     1 s = 4 hearts / 5 blocks      1.5 s = 6 hearts / 10 blocks      2 s = 8 hearts / 15 blocks
+     ...                            5 s = 20 hearts / 45 blocks
+  You can keep holding past 5 s for even more, as long as your energy can pay for it.
+  A shot costs 1.5 energy per heart (4 hearts = 6, 20 hearts = 30). A quick tap = 1 heart.
+  The slash breaks blocks it passes through (not bedrock) and flies through water.
+  Press G to change the slash angle: Vertical -> Diagonal / -> Sideways -> Diagonal \ -> Vertical.
 
 MAKING THE SWORD (the Soul Forge)
   1) Craft the parts at a crafting table:

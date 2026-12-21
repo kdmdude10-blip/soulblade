@@ -6,8 +6,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Server -> client: your current energy, so the HUD bar can draw it. */
-public record EnergySyncPayload(int energy, int kills, boolean unlimited) implements CustomPacketPayload {
+/** Server -> client: your current energy and slash angle, so the HUD can draw them. */
+public record EnergySyncPayload(int energy, int kills, boolean unlimited, int angle) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<EnergySyncPayload> TYPE =
             new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(SoulbladeMod.MOD_ID, "energy_sync"));
@@ -16,6 +16,7 @@ public record EnergySyncPayload(int energy, int kills, boolean unlimited) implem
             ByteBufCodecs.VAR_INT, EnergySyncPayload::energy,
             ByteBufCodecs.VAR_INT, EnergySyncPayload::kills,
             ByteBufCodecs.BOOL, EnergySyncPayload::unlimited,
+            ByteBufCodecs.VAR_INT, EnergySyncPayload::angle,
             EnergySyncPayload::new);
 
     @Override

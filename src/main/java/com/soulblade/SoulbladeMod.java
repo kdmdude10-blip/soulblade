@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -74,6 +75,9 @@ public class SoulbladeMod implements ModInitializer {
 
         // Networking: sends your energy to your screen for the HUD bar
         PayloadTypeRegistry.playS2C().register(EnergySyncPayload.TYPE, EnergySyncPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(CycleAnglePayload.TYPE, CycleAnglePayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(CycleAnglePayload.TYPE,
+                (payload, context) -> PlayerEnergy.cycleAngle(context.player()));
 
         // The Soul Forge crafting (floating parts)
         UseBlockCallback.EVENT.register(Altar::onUse);
@@ -90,13 +94,9 @@ public class SoulbladeMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             SlashWaves.tick(server);
             SwordCharge.tick(server);
-            int t = server.getTickCount();
-            boolean regen = t % EnergyRules.REGEN_INTERVAL_TICKS == 0;
-            boolean sync = t % 20 == 0;
-            if (!regen && !sync) return;
-            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                if (regen) PlayerEnergy.regen(p);
-                if (sync) PlayerEnergy.sync(p);
+            Recovery.tick(server);
+            if (server.getTickCount() % 20 == 0) {
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) PlayerEnergy.sync(p);
             }
         });
 
