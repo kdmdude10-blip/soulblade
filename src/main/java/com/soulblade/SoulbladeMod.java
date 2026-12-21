@@ -2,6 +2,8 @@ package com.soulblade;
 
 import java.util.function.Function;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -18,9 +20,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public class SoulbladeMod implements ModInitializer {
     public static final String MOD_ID = "soulblade";
@@ -28,6 +34,8 @@ public class SoulbladeMod implements ModInitializer {
     public static Item SOUL_GREATSWORD;
     public static Item ENERGY_STEEL;
     public static Item ENERGY_HANDLE;
+    public static Block SOUL_ANVIL;
+    public static Item SOUL_ANVIL_ITEM;
 
     private static <T extends Item> T register(String name, Function<Item.Properties, T> factory) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, name));
@@ -41,17 +49,33 @@ public class SoulbladeMod implements ModInitializer {
         ENERGY_STEEL = register("energy_steel", p -> new Item(p.rarity(Rarity.RARE)));
         ENERGY_HANDLE = register("energy_handle", p -> new Item(p.rarity(Rarity.RARE)));
 
+        // The Soul Forge: a big anvil block where the sword is made
+        Identifier anvilId = Identifier.fromNamespaceAndPath(MOD_ID, "soul_anvil");
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, anvilId);
+        SOUL_ANVIL = Registry.register(BuiltInRegistries.BLOCK, blockKey,
+                new Block(BlockBehaviour.Properties.of()
+                        .setId(blockKey)
+                        .strength(5.0f, 1200.0f)
+                        .requiresCorrectToolForDrops()
+                        .sound(SoundType.ANVIL)
+                        .noOcclusion()));
+        ResourceKey<Item> anvilItemKey = ResourceKey.create(Registries.ITEM, anvilId);
+        SOUL_ANVIL_ITEM = Registry.register(BuiltInRegistries.ITEM, anvilItemKey,
+                new BlockItem(SOUL_ANVIL, new Item.Properties().setId(anvilItemKey).useBlockDescriptionPrefix()));
+
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT)
                 .register(entries -> entries.accept(SOUL_GREATSWORD));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> {
             entries.accept(ENERGY_STEEL);
             entries.accept(ENERGY_HANDLE);
         });
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
+                .register(entries -> entries.accept(SOUL_ANVIL_ITEM));
 
         // Networking: sends your energy to your screen for the HUD bar
         PayloadTypeRegistry.playS2C().register(EnergySyncPayload.TYPE, EnergySyncPayload.CODEC);
 
-        // The floating-parts crafting altar
+        // The Soul Forge crafting (floating parts)
         UseBlockCallback.EVENT.register(Altar::onUse);
 
         // Any kill by a player gives that player energy, no sword needed.
@@ -65,6 +89,7 @@ public class SoulbladeMod implements ModInitializer {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             SlashWaves.tick(server);
+            SwordCharge.tick(server);
             int t = server.getTickCount();
             boolean regen = t % EnergyRules.REGEN_INTERVAL_TICKS == 0;
             boolean sync = t % 20 == 0;
@@ -75,8 +100,9 @@ public class SoulbladeMod implements ModInitializer {
             }
         });
 
-        // /soulenergy unlimited   -> toggles infinite energy for you
-        // /soulenergy fill        -> fills your energy bar once
+        // /soulenergy unlimited  -> toggles infinite energy for you (full-power slashes that cost nothing)
+        // /soulenergy fill       -> brings you up to 100%
+        // /soulenergy add <n>    -> adds n percent
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("soulenergy")
                         .then(Commands.literal("unlimited").executes(ctx -> {
@@ -90,8 +116,18 @@ public class SoulbladeMod implements ModInitializer {
                         .then(Commands.literal("fill").executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
                             PlayerEnergy.fill(p);
-                            ctx.getSource().sendSuccess(() -> Component.literal("Energy filled."), false);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Energy filled to 100%."), false);
                             return 1;
-                        }))));
+                        }))
+                        .then(Commands.literal("add").then(
+                                Commands.argument("amount", IntegerArgumentType.integer(-100000, 100000))
+                                        .executes(ctx -> {
+                                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                            final int n = IntegerArgumentType.getInteger(ctx, "amount");
+                                            PlayerEnergy.add(p, n);
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.literal("Energy changed by " + n + "%."), false);
+                                            return 1;
+                                        })))));
     }
 }

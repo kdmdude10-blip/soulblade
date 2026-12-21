@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
@@ -20,17 +21,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The slash is a single clean crescent of white light that flies forward,
- * hitting everything it passes through once. No smoke, sparks or extra sounds.
+ * The slash is a gold crescent that flies forward, hitting everything it passes through once.
+ * How hard and how far depends on your energy and on how long you charged.
  */
 public final class SlashWaves {
     private SlashWaves() {}
 
-    // Look & feel (tweak freely)
-    private static final double SPEED = 1.0;            // blocks per tick
-    private static final double BASE_RADIUS = 3.0;      // crescent size
-    private static final double RADIUS_PER_LEVEL = 0.2;
-    private static final double MAX_ANGLE = Math.toRadians(68); // how tall the crescent is
+    private static final double SPEED = 1.0;                       // blocks per tick
+    private static final double MAX_ANGLE = Math.toRadians(68);    // how tall the crescent is
 
     private static final class Wave {
         ServerLevel level;
@@ -43,7 +41,7 @@ public final class SlashWaves {
 
     private static final List<Wave> ACTIVE = new ArrayList<>();
 
-    public static void spawn(ServerLevel level, ServerPlayer player, int energyLevel) {
+    public static void spawn(ServerLevel level, ServerPlayer player, float damage, double range, double radius) {
         Wave w = new Wave();
         w.level = level;
         w.owner = player.getUUID();
@@ -52,9 +50,9 @@ public final class SlashWaves {
         if (right.lengthSqr() < 1.0E-4) right = new Vec3(1, 0, 0);
         w.right = right.normalize();
         w.up = w.right.cross(w.dir).normalize();
-        w.radius = BASE_RADIUS + RADIUS_PER_LEVEL * energyLevel;
-        w.range = EnergyRules.SLASH_BASE_RANGE + EnergyRules.SLASH_RANGE_PER_LEVEL * energyLevel + 6.0;
-        w.damage = EnergyRules.SLASH_BASE_DAMAGE + EnergyRules.SLASH_DAMAGE_PER_LEVEL * energyLevel;
+        w.radius = radius;
+        w.range = range;
+        w.damage = damage;
         w.front = player.getEyePosition().add(w.dir.scale(1.5)).add(0, -0.3, 0);
         ACTIVE.add(w);
 
@@ -92,16 +90,24 @@ public final class SlashWaves {
 
     private static void drawCrescent(Wave w) {
         Vec3 center = w.front.subtract(w.dir.scale(w.radius)); // arc is part of a circle behind the apex
-        // three tightly packed arcs; each inner one is shorter, so the crescent tapers to sharp tips
-        for (int layer = 0; layer < 3; layer++) {
-            double r = w.radius - layer * 0.20;
-            double maxA = MAX_ANGLE * (1.0 - layer * 0.13);
-            double step = 0.16 / r;
+        CommandSourceStack src = Cmd.source(w.level, w.front);
+        // two gold arcs: a bright outer edge and a deeper gold inner arc (shorter, so the tips are sharp)
+        for (int layer = 0; layer < 2; layer++) {
+            double r = w.radius - layer * 0.28;
+            double maxA = MAX_ANGLE * (1.0 - layer * 0.12);
+            double step = 0.34 / r;
             for (double a = -maxA; a <= maxA; a += step) {
                 Vec3 p = center.add(w.dir.scale(r * Math.cos(a))).add(w.up.scale(r * Math.sin(a)));
-                w.level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                if (layer == 0) {
+                    Cmd.goldDust(w.level, src, p.x, p.y, p.z, 1.0f, 0.88f, 0.30f, 1.5f);
+                } else {
+                    Cmd.goldDust(w.level, src, p.x, p.y, p.z, 1.0f, 0.66f, 0.06f, 1.2f);
+                }
             }
         }
+        // a few gold sparkles trailing behind
+        Vec3 tip = center.add(w.dir.scale(w.radius));
+        w.level.sendParticles(ParticleTypes.WAX_ON, tip.x, tip.y, tip.z, 4, 0.2, w.radius * 0.55, 0.2, 0.0);
     }
 
     private static void damage(Wave w, ServerPlayer owner) {
@@ -119,7 +125,7 @@ public final class SlashWaves {
 
             w.hit.add(e.getUUID());
             e.hurtServer(w.level, w.level.damageSources().playerAttack(owner), w.damage);
-            e.knockback(1.2, -w.dir.x, -w.dir.z);
+            e.knockback(Math.min(2.5, 0.5 + w.damage * 0.03), -w.dir.x, -w.dir.z);
         }
     }
 }

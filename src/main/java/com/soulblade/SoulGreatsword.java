@@ -4,10 +4,10 @@ import java.util.function.Consumer;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -17,7 +17,10 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
-/** The sword stores nothing. It just spends the PLAYER's energy to fire a slash. */
+/**
+ * The sword stores nothing. Hold right click to charge, release to fire a gold slash powered by YOUR energy.
+ * The actual firing happens in SwordCharge when you let go.
+ */
 public class SoulGreatsword extends Item {
 
     /** Pass in Item.Properties that already have setId(...) called. */
@@ -30,29 +33,30 @@ public class SoulGreatsword extends Item {
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (level.isClientSide()) {
-            return InteractionResult.SUCCESS; // swing animation; the server decides the rest
+        if (!level.isClientSide()) {
+            PlayerEnergy e = PlayerEnergy.get(player);
+            if (!e.unlimited() && e.energy() < EnergyRules.MIN_ENERGY_TO_FIRE) {
+                ((ServerPlayer) player).displayClientMessage(Component.literal("Need at least "
+                        + EnergyRules.MIN_ENERGY_TO_FIRE + "% energy (you have " + e.energy() + "%)")
+                        .withStyle(ChatFormatting.RED), true);
+                return InteractionResult.FAIL;
+            }
         }
-
-        ServerPlayer sp = (ServerPlayer) player;
-        if (!PlayerEnergy.trySpend(sp, EnergyRules.SLASH_COST)) {
-            PlayerEnergy e = PlayerEnergy.get(sp);
-            sp.displayClientMessage(Component.literal("Not enough energy (" + e.energy() + "/"
-                    + EnergyRules.SLASH_COST + ")").withStyle(ChatFormatting.RED), true);
-            return InteractionResult.FAIL;
-        }
-
-        SlashWaves.spawn((ServerLevel) level, sp, PlayerEnergy.get(sp).level());
-        sp.getCooldowns().addCooldown(sp.getItemInHand(hand), EnergyRules.SLASH_COOLDOWN_TICKS);
-        return InteractionResult.SUCCESS;
+        player.startUsingItem(hand); // start charging, like drawing a bow
+        return InteractionResult.CONSUME;
     }
+
+    // Keep "using" the item for as long as right click is held (both the 1.21.2+ and older signatures,
+    // so whichever one the game calls is covered).
+    public int getUseDuration(ItemStack stack, LivingEntity entity) { return 72000; }
+    public int getUseDuration(ItemStack stack) { return 72000; }
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext ctx, TooltipDisplay display,
                                 Consumer<Component> tip, TooltipFlag flag) {
-        tip.accept(Component.literal("Right click: light cleave (" + EnergyRules.SLASH_COST + " energy)")
-                .withStyle(ChatFormatting.WHITE));
-        tip.accept(Component.literal("Uses your own soul energy, earned from kills")
+        tip.accept(Component.literal("Hold right click to charge (5 seconds = full power), release to fire")
+                .withStyle(ChatFormatting.GOLD));
+        tip.accept(Component.literal("Needs 10% energy. More energy = more damage.")
                 .withStyle(ChatFormatting.GRAY));
     }
 }

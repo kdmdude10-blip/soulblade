@@ -1,5 +1,6 @@
 {
   "item.soulblade.soul_greatsword": "Soulreaver Greatsword",
   "item.soulblade.energy_steel": "Energy Steel",
-  "item.soulblade.energy_handle": "Energy Handle"
+  "item.soulblade.energy_handle": "Energy Handle",
+  "block.soulblade.soul_anvil": "Soul Forge"
 }

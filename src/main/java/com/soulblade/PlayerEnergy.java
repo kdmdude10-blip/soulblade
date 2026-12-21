@@ -5,17 +5,13 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Energy belongs to the PLAYER, not the sword. It is saved with the player,
- * survives death, and is gained whether or not you are holding the sword.
+ * Energy belongs to the PLAYER, not the sword. It is saved with the player, survives death,
+ * has no upper limit, and is gained whether or not you are holding the sword.
  */
 public record PlayerEnergy(int energy, int kills, boolean unlimited) {
 
@@ -32,9 +28,6 @@ public record PlayerEnergy(int energy, int kills, boolean unlimited) {
                     .copyOnDeath()
                     .initializer(() -> new PlayerEnergy(0, 0, false)));
 
-    public int level()    { return EnergyRules.levelForKills(kills); }
-    public int capacity() { return EnergyRules.capacity(level()); }
-
     public static PlayerEnergy get(Player p) { return p.getAttachedOrCreate(TYPE); }
 
     private static void set(ServerPlayer p, PlayerEnergy e) {
@@ -47,51 +40,41 @@ public record PlayerEnergy(int energy, int kills, boolean unlimited) {
 
     private static void send(ServerPlayer p, PlayerEnergy e) {
         if (!ServerPlayNetworking.canSend(p, EnergySyncPayload.TYPE)) return;
-        ServerPlayNetworking.send(p, new EnergySyncPayload(e.energy, e.capacity(), e.level(), e.kills, e.unlimited));
+        ServerPlayNetworking.send(p, new EnergySyncPayload(e.energy, e.kills, e.unlimited));
     }
 
     /** Called on any kill by the player (sword or not). */
     public static void addKill(ServerPlayer player, int gain) {
         PlayerEnergy old = get(player);
-        int kills = old.kills + 1;
-        int cap = EnergyRules.capacity(EnergyRules.levelForKills(kills));
-        int energy = old.unlimited ? cap : Math.min(cap, old.energy + gain);
-        PlayerEnergy now = new PlayerEnergy(energy, kills, old.unlimited);
-        set(player, now);
-
-        if (now.level() > old.level()) {
-            player.sendSystemMessage(Component.literal("Your soul energy reached level " + now.level()
-                    + "! Max energy is now " + cap + ".").withStyle(ChatFormatting.GOLD));
-            player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP,
-                    SoundSource.PLAYERS, 1.0f, 1.0f);
-        }
+        set(player, new PlayerEnergy(old.unlimited ? old.energy : old.energy + gain, old.kills + 1, old.unlimited));
     }
 
-    /** Returns true and removes the energy if the player has enough (always true when unlimited). */
-    public static boolean trySpend(ServerPlayer player, int cost) {
-        PlayerEnergy e = get(player);
-        if (e.unlimited) return true;
-        if (e.energy < cost) return false;
-        set(player, new PlayerEnergy(e.energy - cost, e.kills, false));
-        return true;
-    }
-
-    public static void regen(ServerPlayer player) {
+    /** Takes energy away (never below zero). Does nothing in unlimited mode. */
+    public static void spend(ServerPlayer player, int amount) {
         PlayerEnergy e = get(player);
         if (e.unlimited) return;
-        int cap = e.capacity();
-        if (e.energy < cap) {
-            set(player, new PlayerEnergy(Math.min(cap, e.energy + EnergyRules.REGEN_AMOUNT), e.kills, false));
-        }
+        set(player, new PlayerEnergy(Math.max(0, e.energy - amount), e.kills, false));
+    }
+
+    /** Slow passive gain, only up to the passive cap. */
+    public static void regen(ServerPlayer player) {
+        PlayerEnergy e = get(player);
+        if (e.unlimited || e.energy >= EnergyRules.PASSIVE_CAP) return;
+        set(player, new PlayerEnergy(Math.min(EnergyRules.PASSIVE_CAP, e.energy + EnergyRules.REGEN_AMOUNT), e.kills, false));
     }
 
     public static void setUnlimited(ServerPlayer player, boolean on) {
         PlayerEnergy e = get(player);
-        set(player, new PlayerEnergy(on ? e.capacity() : e.energy, e.kills, on));
+        set(player, new PlayerEnergy(e.energy, e.kills, on));
+    }
+
+    public static void add(ServerPlayer player, int amount) {
+        PlayerEnergy e = get(player);
+        set(player, new PlayerEnergy(Math.max(0, e.energy + amount), e.kills, e.unlimited));
     }
 
     public static void fill(ServerPlayer player) {
         PlayerEnergy e = get(player);
-        set(player, new PlayerEnergy(e.capacity(), e.kills, e.unlimited));
+        set(player, new PlayerEnergy(Math.max(e.energy, 100), e.kills, e.unlimited));
     }
 }

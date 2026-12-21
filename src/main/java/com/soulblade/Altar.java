@@ -3,7 +3,6 @@ package com.soulblade;
 import java.util.Locale;
 import java.util.function.Supplier;
 
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -19,13 +18,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Soul Altar. A Crying Obsidian block.
+ * The Soul Forge (a big anvil block).
  * Right-click it with each part: Nether Star, Energy Steel, Energy Handle.
  * Each part floats above the block. When all three are there, the sword is forged into your inventory.
  * Sneak + right-click with an empty hand takes the parts back.
@@ -34,8 +31,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Altar {
     private Altar() {}
-
-    public static final Block ALTAR_BLOCK = Blocks.CRYING_OBSIDIAN;
 
     private enum Part {
         CORE("sb_core",     () -> Items.NETHER_STAR,           0.50, 1.62, 0.50, "Nether Star"),
@@ -61,7 +56,7 @@ public final class Altar {
     public static InteractionResult onUse(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
         if (level.isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         BlockPos pos = hit.getBlockPos();
-        if (!level.getBlockState(pos).is(ALTAR_BLOCK)) return InteractionResult.PASS;
+        if (!level.getBlockState(pos).is(SoulbladeMod.SOUL_ANVIL)) return InteractionResult.PASS;
 
         ServerLevel sl = (ServerLevel) level;
         ServerPlayer sp = (ServerPlayer) player;
@@ -153,12 +148,6 @@ public final class Altar {
     }
 
     private static int run(ServerLevel level, Vec3 at, String cmd) {
-        try {
-            CommandSourceStack src = level.getServer().createCommandSourceStack()
-                    .withLevel(level).withPosition(at).withSuppressedOutput();
-            return level.getServer().getCommands().getDispatcher().execute(cmd, src);
-        } catch (Exception e) {
-            return 0;
-        }
+        return Cmd.run(level, at, cmd);
     }
 }

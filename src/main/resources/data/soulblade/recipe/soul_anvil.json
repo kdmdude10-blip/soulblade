@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [ "NNN", " A ", "OOO" ],
+  "key": {
+    "N": "minecraft:netherite_ingot",
+    "A": "minecraft:anvil",
+    "O": "minecraft:obsidian"
+  },
+  "result": { "id": "soulblade:soul_anvil", "count": 1 }
+}
