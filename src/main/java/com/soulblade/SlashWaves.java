@@ -1,0 +1,125 @@
+package com.soulblade;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The slash is a single clean crescent of white light that flies forward,
+ * hitting everything it passes through once. No smoke, sparks or extra sounds.
+ */
+public final class SlashWaves {
+    private SlashWaves() {}
+
+    // Look & feel (tweak freely)
+    private static final double SPEED = 1.0;            // blocks per tick
+    private static final double BASE_RADIUS = 3.0;      // crescent size
+    private static final double RADIUS_PER_LEVEL = 0.2;
+    private static final double MAX_ANGLE = Math.toRadians(68); // how tall the crescent is
+
+    private static final class Wave {
+        ServerLevel level;
+        UUID owner;
+        Vec3 front, dir, right, up;
+        double traveled, range, radius;
+        float damage;
+        final Set<UUID> hit = new HashSet<>();
+    }
+
+    private static final List<Wave> ACTIVE = new ArrayList<>();
+
+    public static void spawn(ServerLevel level, ServerPlayer player, int energyLevel) {
+        Wave w = new Wave();
+        w.level = level;
+        w.owner = player.getUUID();
+        w.dir = player.getLookAngle().normalize();
+        Vec3 right = w.dir.cross(new Vec3(0, 1, 0));
+        if (right.lengthSqr() < 1.0E-4) right = new Vec3(1, 0, 0);
+        w.right = right.normalize();
+        w.up = w.right.cross(w.dir).normalize();
+        w.radius = BASE_RADIUS + RADIUS_PER_LEVEL * energyLevel;
+        w.range = EnergyRules.SLASH_BASE_RANGE + EnergyRules.SLASH_RANGE_PER_LEVEL * energyLevel + 6.0;
+        w.damage = EnergyRules.SLASH_BASE_DAMAGE + EnergyRules.SLASH_DAMAGE_PER_LEVEL * energyLevel;
+        w.front = player.getEyePosition().add(w.dir.scale(1.5)).add(0, -0.3, 0);
+        ACTIVE.add(w);
+
+        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
+                SoundSource.PLAYERS, 1.0f, 1.0f);
+    }
+
+    public static void tick(MinecraftServer server) {
+        if (ACTIVE.isEmpty()) return;
+        Iterator<Wave> it = ACTIVE.iterator();
+        while (it.hasNext()) {
+            Wave w = it.next();
+            ServerPlayer owner = server.getPlayerList().getPlayer(w.owner);
+            if (owner == null || owner.level() != w.level) { it.remove(); continue; }
+
+            // blocked by a wall?
+            Vec3 next = w.front.add(w.dir.scale(SPEED));
+            BlockPos bp = BlockPos.containing(next);
+            BlockState state = w.level.getBlockState(bp);
+            if (!state.getCollisionShape(w.level, bp).isEmpty()) {
+                it.remove();
+                continue;
+            }
+
+            w.front = next;
+            w.traveled += SPEED;
+            drawCrescent(w);
+            damage(w, owner);
+
+            if (w.traveled >= w.range) it.remove();
+        }
+    }
+
+    public static void clear() { ACTIVE.clear(); }
+
+    private static void drawCrescent(Wave w) {
+        Vec3 center = w.front.subtract(w.dir.scale(w.radius)); // arc is part of a circle behind the apex
+        // three tightly packed arcs; each inner one is shorter, so the crescent tapers to sharp tips
+        for (int layer = 0; layer < 3; layer++) {
+            double r = w.radius - layer * 0.20;
+            double maxA = MAX_ANGLE * (1.0 - layer * 0.13);
+            double step = 0.16 / r;
+            for (double a = -maxA; a <= maxA; a += step) {
+                Vec3 p = center.add(w.dir.scale(r * Math.cos(a))).add(w.up.scale(r * Math.sin(a)));
+                w.level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+            }
+        }
+    }
+
+    private static void damage(Wave w, ServerPlayer owner) {
+        double reach = w.radius + 1.5;
+        AABB box = new AABB(w.front, w.front).inflate(reach);
+        double halfHeight = w.radius * Math.sin(MAX_ANGLE) + 0.6;
+        for (LivingEntity e : w.level.getEntitiesOfClass(LivingEntity.class, box,
+                t -> t != owner && t.isAlive() && !owner.isAlliedTo(t))) {
+            if (w.hit.contains(e.getUUID())) continue;
+            Vec3 to = e.getBoundingBox().getCenter().subtract(w.front);
+            double along = to.dot(w.dir);
+            if (along > 1.5 || along < -w.radius) continue;
+            if (Math.abs(to.dot(w.up)) > halfHeight) continue;
+            if (Math.abs(to.dot(w.right)) > 1.6) continue;
+
+            w.hit.add(e.getUUID());
+            e.hurtServer(w.level, w.level.damageSources().playerAttack(owner), w.damage);
+            e.knockback(1.2, -w.dir.x, -w.dir.z);
+        }
+    }
+}

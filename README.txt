@@ -1,25 +1,24 @@
-Soulblade - Fabric, Minecraft 1.21.11, Java 21
+Soulblade - Fabric, Minecraft 1.21.11
 
-Energy belongs to the PLAYER. Kill things (with anything) to fill it; it also
-trickles in over time. The Soulreaver Greatsword spends it (right click).
+ENERGY
+  Kill things (with anything) to fill your energy. It also trickles in over time.
+  Farm animals 2, hostile mobs 4, hoglins/piglins 3, endermen 5.
+  The energy bar is in the top right of your screen. The white tick is the cost of one slash.
+  /soulenergy unlimited   toggles infinite energy for you
+  /soulenergy fill        fills your bar once
 
-GET THE JAR (pick one)
+THE SWORD (Soulreaver Greatsword)
+  Right click = light cleave (50 energy). It can only be made at the Soul Altar.
 
-A) GitHub, no installs:
-   1. Make a new GitHub repo and upload everything in this folder (keep the .github folder).
-   2. Open the repo's Actions tab, wait for the "build" run to finish.
-   3. Open the run, download "Artifacts", and unzip it. soulblade-1.0.0.jar is the mod.
-      (ignore the -sources jar)
+MAKING THE SWORD
+  1) Craft the parts at a crafting table:
+     Energy Steel  = Netherite Ingot + 2 Amethyst Shard + Glowstone Dust (shapeless)
+     Energy Handle = Blaze Rod + Black Wool + Amethyst Shard + Iron Ingot (shapeless)
+  2) Build the Soul Altar: just place a Crying Obsidian block.
+  3) Right click the altar with a Nether Star, Energy Steel and Energy Handle (one at a time).
+     Each one floats above the block. When all three are there, the sword is forged into your inventory.
+     Sneak + right click with an empty hand to take the parts back.
 
-B) Locally:
-   1. Install JDK 21.
-   2. Run   ./gradlew build     (Windows: gradlew.bat build)
-   3. The jar is build/libs/soulblade-1.0.0.jar
-
-INSTALL
-   Put the jar in .minecraft/mods with Fabric Loader 0.20.1+ and Fabric API for 1.21.11.
-
-TEST
-   ./gradlew runClient
-   /give @s soulblade:soul_greatsword
-   Tweak numbers in src/main/java/com/soulblade/EnergyRules.java
+BUILD ON GITHUB
+  Upload this folder's files to your repo, open the Actions tab, wait for the green check,
+  download "Artifacts" and use soulblade-1.0.0.jar. (Build uses Java 25, already set up.)

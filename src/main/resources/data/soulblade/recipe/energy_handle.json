@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:blaze_rod",
+    "minecraft:black_wool",
+    "minecraft:amethyst_shard",
+    "minecraft:iron_ingot"
+  ],
+  "result": { "id": "soulblade:energy_handle", "count": 1 }
+}

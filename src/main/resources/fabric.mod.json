@@ -3,15 +3,16 @@
   "id": "soulblade",
   "version": "${version}",
   "name": "Soulblade",
-  "description": "A greatsword that spends soul energy you earn from kills to fire a slash attack.",
+  "description": "A greatsword powered by soul energy you earn from kills.",
   "authors": ["You"],
   "license": "CC0-1.0",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.soulblade.SoulbladeMod"]
+    "main": ["com.soulblade.SoulbladeMod"],
+    "client": ["com.soulblade.SoulbladeClient"]
   },
   "depends": {
-    "fabricloader": ">=0.19.5",
+    "fabricloader": ">=0.18.0",
     "minecraft": "~1.21.11",
     "java": ">=21",
     "fabric-api": "*"
