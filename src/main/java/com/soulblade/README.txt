@@ -1,0 +1,39 @@
+Soulblade - Fabric, Minecraft 1.21.11
+
+ENERGY (percent, no upper limit)
+  Kills: farm animals +2, hostile mobs +4, hoglins/piglins +3, endermen +5.
+  Passive recovery (only up to 100%): +1 every 5 s normally, +1 every 1 s after standing still for 5 s,
+  and +1 every 0.25 s while sleeping in a bed.
+  The energy panel is in the top right. The white tick marks the 10% you need to start charging.
+  /soulenergy unlimited    toggles infinite energy for you
+  /soulenergy fill         brings you up to 100%
+  /soulenergy add <n>      adds n percent (negative removes)
+
+THE SLASH (gold cleave) - controlled by how long you hold right click
+  Every 0.5 s you hold adds 2 hearts of damage and 5 blocks of range:
+     1 s = 4 hearts / 5 blocks      1.5 s = 6 hearts / 10 blocks      2 s = 8 hearts / 15 blocks
+     ...                            5 s = 20 hearts / 45 blocks
+  You can keep holding past 5 s for even more, as long as your energy can pay for it.
+  A shot costs 1.5 energy per heart (4 hearts = 6, 20 hearts = 30). A quick tap = 1 heart.
+  The slash breaks blocks it passes through (not bedrock) and flies through water.
+  DRAW THE SLASH: hold G with the sword in your hand and draw ANY shape with the mouse (a line, a curve, a zigzag,
+  an X, a wave...). Let go of G to lock it in. The slash then flies out in the shape you drew, as big as your charge allows.
+  Your cursor is freed while you draw, so the camera doesn't move. The shape is saved until you draw a new one.
+  You can bind the draw key to a mouse button in Controls.
+  BREAKING BLOCKS COSTS ENERGY: each block the slash breaks takes a little energy (about 0.4 for dirt or stone,
+  more for tough blocks like obsidian). When you run out, the slash keeps flying and hurting things but stops
+  breaking blocks. Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
+
+MAKING THE SWORD (the Soul Forge)
+  The three parts are engraved on the stone block the anvil sits on.
+  1) Craft the parts at a crafting table:
+     Energy Steel  = Netherite Ingot + 2 Amethyst Shard + Glowstone Dust (shapeless)
+     Energy Handle = Blaze Rod + Black Wool + Amethyst Shard + Iron Ingot (shapeless)
+  2) Craft the Soul Forge: Anvil in the middle, 3 Netherite Ingots on top, 3 Obsidian on the bottom.
+  3) Place it and right click it with a Nether Star, Energy Steel and Energy Handle (one at a time).
+     Each part floats above it. When all three are there, the sword is forged into your inventory.
+     Sneak + right click with an empty hand to take the parts back.
+
+BUILD ON GITHUB
+  Upload this folder's files to your repo, open the Actions tab, wait for the green check,
+  download "Artifacts" and use soulblade-1.0.0.jar. (Build uses Java 25, already set up.)
