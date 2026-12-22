@@ -69,7 +69,7 @@ public final class SlashWaves {
         w.flightTicks = Math.max(1, Math.min(59, (int) Math.ceil(range / w.speed)));
         w.front = player.getEyePosition().add(w.dir.scale(1.5)).add(0, -0.3, 0);
 
-        buildShape(w, shape, radius * 1.1);
+        buildShape(w, shape, radius * 1.15);
         spawnBlade(w);
         ACTIVE.add(w);
 
@@ -145,18 +145,27 @@ public final class SlashWaves {
         return new double[]{qx, qy, qz, qw};
     }
 
+    private static boolean itemBladeWorks = true;
+
     /**
-     * Builds the blade: one thin gold block per piece of the drawn line, thickest in the middle and thin at the tips,
-     * then tells all of them to glide forward together.
+     * Builds the blade out of two layers of custom-textured pieces along the line you drew:
+     * a gold shell that glows brighter toward the front, and a white-hot core inside it.
+     * Thickest in the middle, thin at the tips. Then all pieces are told to glide forward together.
      */
     private static void spawnBlade(Wave w) {
         CommandSourceStack src = Cmd.source(w.level, w.front);
         String tag = "sbw" + w.id;
         int n = w.sx.length;
-        double f = Math.max(0.7, Math.min(1.6, w.extent / 4.0));
+        int stride = n > 40 ? 2 : 1;                       // long drawings use fewer, longer pieces
+        double f = Math.max(0.8, Math.min(2.0, w.extent / 4.0));
 
-        for (int i = 0; i < n - 1; i++) {
-            Vec3 a = rel(w, i), b = rel(w, i + 1);
+        List<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < n - 1; i += stride) idx.add(i);
+
+        for (int k = 0; k < idx.size(); k++) {
+            int i0 = idx.get(k);
+            int i1 = Math.min(n - 1, i0 + stride);
+            Vec3 a = rel(w, i0), b = rel(w, i1);
             Vec3 seg = b.subtract(a);
             double len = seg.length();
             if (len < 0.05) continue;
@@ -166,30 +175,51 @@ public final class SlashWaves {
             nrm = nrm.normalize();
             Vec3 d = s.cross(nrm).normalize();
 
-            double bell = Math.sin(Math.PI * (i + 0.5) / (n - 1));
-            double thick = (0.18 + 0.45 * bell) * f;       // how thick the band is
-            double depth = (0.5 + 0.9 * bell) * f;         // how far it trails back
-            double length = len + thick * 0.6;             // a little overlap so there are no gaps
-
+            double bell = Math.sin(Math.PI * (k + 0.5) / idx.size());
+            double thick = (0.20 + 0.55 * bell) * f;        // how thick the band is
+            double depth = (0.6 + 1.0 * bell) * f;          // how far it trails back
+            double length = len + thick * 0.6;              // a little overlap so there are no gaps
             Vec3 mid = a.add(b).scale(0.5);
-            Vec3 off = s.scale(0.5 * length).add(nrm.scale(0.5 * thick)).add(d.scale(0.5 * depth));
-            Vec3 tr = mid.subtract(off);
-            double[] q = quat(s, nrm, d);
 
-            String cmd = String.format(Locale.ROOT,
-                    "summon minecraft:block_display %.3f %.3f %.3f {block_state:{Name:\"%s\"},"
-                            + "brightness:{sky:15,block:15},teleport_duration:%d,Tags:[\"sb_wave\",\"%s\"],"
-                            + "transformation:{left_rotation:[%.5ff,%.5ff,%.5ff,%.5ff],right_rotation:[0f,0f,0f,1f],"
-                            + "translation:[%.4ff,%.4ff,%.4ff],scale:[%.4ff,%.4ff,%.4ff]}}",
-                    w.front.x, w.front.y, w.front.z, BLADE_BLOCK, w.flightTicks, tag,
-                    q[0], q[1], q[2], q[3], tr.x, tr.y, tr.z, length, thick, depth);
-            Cmd.exec(w.level, src, cmd);
+            piece(w, src, tag, mid, s, nrm, d, length, thick, depth, false);
+            piece(w, src, tag, mid.add(d.scale(0.12 * depth)), s, nrm, d, length * 0.94, thick * 0.42, depth * 0.55, true);
         }
 
         // one teleport for all the pieces; "teleport_duration" makes them glide smoothly instead of jumping
         Vec3 travel = w.dir.scale(w.range);
         Cmd.exec(w.level, src, String.format(Locale.ROOT,
                 "execute as @e[tag=%s] at @s run tp @s ~%.3f ~%.3f ~%.3f", tag, travel.x, travel.y, travel.z));
+    }
+
+    /** One piece of the blade. Uses our own textured model; if the game rejects that, falls back to plain gold blocks. */
+    private static void piece(Wave w, CommandSourceStack src, String tag, Vec3 mid, Vec3 s, Vec3 nrm, Vec3 d,
+                              double length, double thick, double depth, boolean core) {
+        double[] q = quat(s, nrm, d);
+        if (itemBladeWorks) {
+            String model = core ? "soulblade:slash_core" : "soulblade:slash_shell";
+            String cmd = String.format(Locale.ROOT,
+                    "summon minecraft:item_display %.3f %.3f %.3f {item:{id:\"minecraft:paper\",count:1,"
+                            + "components:{\"minecraft:item_model\":\"%s\"}},item_display:\"none\","
+                            + "brightness:{sky:15,block:15},teleport_duration:%d,Tags:[\"sb_wave\",\"%s\"],"
+                            + "transformation:{left_rotation:[%.5ff,%.5ff,%.5ff,%.5ff],right_rotation:[0f,0f,0f,1f],"
+                            + "translation:[%.4ff,%.4ff,%.4ff],scale:[%.4ff,%.4ff,%.4ff]}}",
+                    w.front.x, w.front.y, w.front.z, model, w.flightTicks, tag,
+                    q[0], q[1], q[2], q[3], mid.x, mid.y, mid.z, length, thick, depth);
+            if (Cmd.exec(w.level, src, cmd) > 0) return;
+            itemBladeWorks = false;
+        }
+        if (core) return;
+        // fallback: plain gold blocks (a block's corner is its origin, so shift by half the size)
+        Vec3 off = s.scale(0.5 * length).add(nrm.scale(0.5 * thick)).add(d.scale(0.5 * depth));
+        Vec3 tr = mid.subtract(off);
+        String cmd = String.format(Locale.ROOT,
+                "summon minecraft:block_display %.3f %.3f %.3f {block_state:{Name:\"%s\"},"
+                        + "brightness:{sky:15,block:15},teleport_duration:%d,Tags:[\"sb_wave\",\"%s\"],"
+                        + "transformation:{left_rotation:[%.5ff,%.5ff,%.5ff,%.5ff],right_rotation:[0f,0f,0f,1f],"
+                        + "translation:[%.4ff,%.4ff,%.4ff],scale:[%.4ff,%.4ff,%.4ff]}}",
+                w.front.x, w.front.y, w.front.z, BLADE_BLOCK, w.flightTicks, tag,
+                q[0], q[1], q[2], q[3], tr.x, tr.y, tr.z, length, thick, depth);
+        Cmd.exec(w.level, src, cmd);
     }
 
     private static void removeBlade(Wave w) {

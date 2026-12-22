@@ -124,13 +124,11 @@ public class SoulbladeClient implements ClientModInitializer {
         if (Math.hypot(sx - last[0], sy - last[1]) >= 2.0) STROKE.add(new double[]{sx, sy});
     }
 
-    /** Smooths what you drew, then turns it into 48 evenly spaced points, scaled to fit -100..100 with y up. Null if too small. */
-    private static List<Integer> resample() {
-        if (STROKE.size() < 3) return null;
-
-        // smooth out the hand-shake so the shape is clean
-        List<double[]> pts = new ArrayList<>(STROKE);
-        for (int pass = 0; pass < 2; pass++) {
+    /** Three-point moving average, keeping both ends. */
+    private static List<double[]> average(List<double[]> in, int passes) {
+        List<double[]> pts = in;
+        for (int pass = 0; pass < passes; pass++) {
+            if (pts.size() < 3) return pts;
             List<double[]> sm = new ArrayList<>();
             sm.add(pts.get(0));
             for (int i = 1; i < pts.size() - 1; i++) {
@@ -141,6 +139,36 @@ public class SoulbladeClient implements ClientModInitializer {
             sm.add(pts.get(pts.size() - 1));
             pts = sm;
         }
+        return pts;
+    }
+
+    /** Corner cutting: turns a rough line into a smooth curve (keeps both ends). */
+    private static List<double[]> chaikin(List<double[]> in, int rounds) {
+        List<double[]> pts = in;
+        for (int r = 0; r < rounds; r++) {
+            if (pts.size() < 3) return pts;
+            List<double[]> out = new ArrayList<>();
+            out.add(pts.get(0));
+            for (int i = 0; i < pts.size() - 1; i++) {
+                double[] a = pts.get(i), b = pts.get(i + 1);
+                out.add(new double[]{0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]});
+                out.add(new double[]{0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]});
+            }
+            out.add(pts.get(pts.size() - 1));
+            pts = out;
+        }
+        return pts;
+    }
+
+    /** The smoothed version of a stroke, used both for what you see while drawing and for what is sent. */
+    private static List<double[]> smoothStroke(List<double[]> raw) {
+        return chaikin(average(raw, 3), 2);
+    }
+
+    /** Turns what you drew into 64 evenly spaced points on a smooth curve, scaled to fit -100..100 with y up. Null if too small. */
+    private static List<Integer> resample() {
+        if (STROKE.size() < 3) return null;
+        List<double[]> pts = smoothStroke(STROKE);
 
         int n = pts.size();
         double minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
@@ -159,7 +187,7 @@ public class SoulbladeClient implements ClientModInitializer {
         double total = cum[n - 1];
         if (total < 1.0) return null;
 
-        final int count = 48;
+        final int count = 64;
         List<Integer> out = new ArrayList<>();
         int seg = 1;
         for (int k = 0; k < count; k++) {
@@ -221,7 +249,10 @@ public class SoulbladeClient implements ClientModInitializer {
         g.drawString(mc.font, title, (w - mc.font.width(title)) / 2, 24, WHITE, true);
         g.drawString(mc.font, sub, (w - mc.font.width(sub)) / 2, 36, 0xFFB5BCCB, true);
 
-        polyline(g, STROKE, 3, 0xFFFFD34D);
+        List<double[]> shown = smoothStroke(STROKE);
+        polyline(g, shown, 7, 0xFF2A1C00);
+        polyline(g, shown, 4, 0xFFFFD34D);
+        polyline(g, shown, 2, 0xFFFFF2B0);
         if (!STROKE.isEmpty()) {
             double[] last = STROKE.get(STROKE.size() - 1);
             g.fill((int) last[0] - 3, (int) last[1] - 3, (int) last[0] + 4, (int) last[1] + 4, 0xFFFFFFFF);

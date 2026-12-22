@@ -68,7 +68,7 @@ public final class EnergyRules {
     }
 
     /** Size of the crescent (visual and hit width). */
-    public static double radius(int steps) { return Math.min(7.0, 1.8 + 0.12 * hearts(steps)); }
+    public static double radius(int steps) { return Math.min(10.0, 2.4 + 0.16 * hearts(steps)); }
 
     /** Energy the shot costs. */
     public static int cost(int steps) { return (int) Math.ceil(hearts(steps) * ENERGY_PER_HEART); }

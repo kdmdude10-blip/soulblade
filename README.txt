@@ -26,7 +26,8 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   Weaker slashes break nothing. Every block it breaks takes a little energy (about 0.4 for dirt or stone, more for tough
   blocks like obsidian). When you run out of energy it keeps flying and hurting things but stops breaking blocks.
   Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
-  The slash is a solid gold crescent in the shape you drew.
+  The slash is a solid blade in the shape you drew: a gold shell that glows brighter toward the front
+  with a white-hot core, thickest in the middle and thin at the tips. Your drawing is smoothed into a clean curve.
 
 MAKING THE SWORD (the Soul Forge)
   The three parts are engraved on the stone block the anvil sits on.
