@@ -16,9 +16,12 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   You can keep holding past 5 s for even more, as long as your energy can pay for it.
   A shot costs 1.5 energy per heart (4 hearts = 6, 20 hearts = 30). A quick tap = 1 heart.
   The slash breaks blocks it passes through (not bedrock) and flies through water.
-  Press G to change the slash angle: Vertical -> Diagonal / -> Sideways -> Diagonal \ -> Vertical.
+  DRAW THE SLASH: hold G with the sword in your hand and move the mouse to draw the cut you want
+  (up and down, sideways, any diagonal). Let go of G to lock it in, then hold right click to charge and fire.
+  Your cursor is freed while you draw, so the camera doesn't move. You can bind it to a mouse button in Controls.
 
 MAKING THE SWORD (the Soul Forge)
+  The three parts are engraved on the stone block the anvil sits on.
   1) Craft the parts at a crafting table:
      Energy Steel  = Netherite Ingot + 2 Amethyst Shard + Glowstone Dust (shapeless)
      Energy Handle = Blaze Rod + Black Wool + Amethyst Shard + Iron Ingot (shapeless)

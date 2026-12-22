@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The slash is a gold crescent that flies forward. It breaks the blocks it passes through,
  * flies through water, and hits every creature it passes once.
- * The crescent can be turned: vertical, diagonal, sideways, diagonal the other way (press G).
+ * The crescent's angle is whatever you drew (hold G and draw with the mouse).
  */
 public final class SlashWaves {
     private SlashWaves() {}
@@ -31,8 +31,6 @@ public final class SlashWaves {
     private static final double MAX_ANGLE = Math.toRadians(68);    // how long the crescent is
     private static final boolean BREAK_BLOCKS = true;
     private static final boolean DROP_BLOCKS = true;
-    /** Slash roll in degrees for each angle mode: vertical, diagonal /, sideways, diagonal \ */
-    private static final double[] ROLL_DEGREES = {0, 45, 90, -45};
 
     private static final class Wave {
         ServerLevel level;
@@ -45,7 +43,7 @@ public final class SlashWaves {
 
     private static final List<Wave> ACTIVE = new ArrayList<>();
 
-    public static void spawn(ServerLevel level, ServerPlayer player, float damage, double range, double radius, int angleMode) {
+    public static void spawn(ServerLevel level, ServerPlayer player, float damage, double range, double radius, int rollDegrees) {
         Wave w = new Wave();
         w.level = level;
         w.owner = player.getUUID();
@@ -54,7 +52,7 @@ public final class SlashWaves {
         if (right.lengthSqr() < 1.0E-4) right = new Vec3(1, 0, 0);
         right = right.normalize();
         Vec3 up = right.cross(w.dir).normalize();
-        double roll = Math.toRadians(ROLL_DEGREES[Math.floorMod(angleMode, ROLL_DEGREES.length)]);
+        double roll = Math.toRadians(Math.floorMod(rollDegrees, 180));
         w.lat = up.scale(Math.cos(roll)).add(right.scale(Math.sin(roll))).normalize();
         w.perp = right.scale(Math.cos(roll)).subtract(up.scale(Math.sin(roll))).normalize();
         w.radius = radius;

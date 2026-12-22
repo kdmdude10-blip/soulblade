@@ -1,5 +1,7 @@
 package com.soulblade;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import org.lwjgl.glfw.GLFW;
@@ -18,7 +20,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 
-/** Client side: draws the energy / charge panel in the top right and handles the G key (slash angle). */
+/**
+ * Client side:
+ *  - the energy / charge panel in the top right
+ *  - "draw the slash": hold G with the sword, move the mouse to draw the cut, let go to lock it in
+ */
 public class SoulbladeClient implements ClientModInitializer {
 
     private static volatile boolean known = false;
@@ -26,7 +32,9 @@ public class SoulbladeClient implements ClientModInitializer {
     private static volatile boolean unlimited = false;
     private static volatile int chargeTicks = 0;
 
-    private static KeyMapping cycleKey;
+    private static KeyMapping drawKey;
+    private static boolean drawing = false;
+    private static final List<double[]> STROKE = new ArrayList<>();   // points in GUI coordinates
 
     @Override
     public void onInitializeClient() {
@@ -37,18 +45,26 @@ public class SoulbladeClient implements ClientModInitializer {
             angle = payload.angle();
             known = true;
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> known = false);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { known = false; drawing = false; });
 
-        // G = change the slash angle
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(SoulbladeMod.MOD_ID, "main"));
-        cycleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.soulblade.cycle_angle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
+        drawKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.soulblade.draw_slash", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (cycleKey.consumeClick()) {
-                if (client.player != null) ClientPlayNetworking.send(new CycleAnglePayload());
+            while (drawKey.consumeClick()) { /* we use isDown() below */ }
+
+            boolean holding = client.player != null
+                    && (client.player.getMainHandItem().getItem() instanceof SoulGreatsword
+                    || client.player.getOffhandItem().getItem() instanceof SoulGreatsword);
+            boolean down = drawKey.isDown();
+            if (!drawing && down && holding && client.screen == null) {
+                beginDraw(client);
+            } else if (drawing && (!down || !holding || client.screen != null)) {
+                endDraw(client);
             }
+
             // how long you've been holding right click with the sword
             if (client.player != null && client.player.isUsingItem()
                     && client.player.getUseItem().getItem() instanceof SoulGreatsword) {
@@ -62,15 +78,121 @@ public class SoulbladeClient implements ClientModInitializer {
                 SoulbladeClient::renderHud);
     }
 
+    // ------------------------------------------------------------------ drawing the slash
+
+    private static void beginDraw(Minecraft mc) {
+        drawing = true;
+        STROKE.clear();
+        mc.mouseHandler.releaseMouse();   // frees the cursor so moving the mouse draws instead of turning the camera
+    }
+
+    private static void endDraw(Minecraft mc) {
+        drawing = false;
+        if (mc.screen == null) mc.mouseHandler.grabMouse();
+        int roll = fitRoll();
+        STROKE.clear();
+        if (roll >= 0 && mc.player != null) {
+            angle = roll;
+            ClientPlayNetworking.send(new SetAnglePayload(roll));
+        }
+    }
+
+    private static void sampleCursor(Minecraft mc) {
+        double sx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
+        double sy = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
+        if (STROKE.isEmpty()) { STROKE.add(new double[]{sx, sy}); return; }
+        double[] last = STROKE.get(STROKE.size() - 1);
+        if (Math.hypot(sx - last[0], sy - last[1]) >= 2.0) STROKE.add(new double[]{sx, sy});
+    }
+
+    /** Best-fit line through the drawn stroke, as a slash roll (0 = vertical, 90 = sideways). -1 if the stroke was too short. */
+    private static int fitRoll() {
+        double ang = fitScreenAngle();
+        if (Double.isNaN(ang)) return -1;
+        double theta = Math.toDegrees(-ang);                 // screen angle with "up" positive
+        return Math.floorMod((int) Math.round(90.0 - theta), 180);
+    }
+
+    /** Angle of the stroke's main axis in screen coordinates (radians), NaN if too short. */
+    private static double fitScreenAngle() {
+        int n = STROKE.size();
+        if (n < 3) return Double.NaN;
+        double mx = 0, my = 0;
+        for (double[] p : STROKE) { mx += p[0]; my += p[1]; }
+        mx /= n; my /= n;
+        double cxx = 0, cyy = 0, cxy = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+        for (double[] p : STROKE) {
+            double dx = p[0] - mx, dy = p[1] - my;
+            cxx += dx * dx; cyy += dy * dy; cxy += dx * dy;
+            minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+            minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+        }
+        if (Math.hypot(maxX - minX, maxY - minY) < 25.0) return Double.NaN;
+        return 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+    }
+
+    private static void dot(GuiGraphics g, double x, double y, int half, int color) {
+        g.fill((int) x - half, (int) y - half, (int) x + half + 1, (int) y + half + 1, color);
+    }
+
+    private static void line(GuiGraphics g, double cx, double cy, double screenAngle, double halfLen, int color) {
+        for (double t = -halfLen; t <= halfLen; t += 2.0) {
+            dot(g, cx + t * Math.cos(screenAngle), cy + t * Math.sin(screenAngle), 1, color);
+        }
+    }
+
+    private static void renderDrawOverlay(GuiGraphics g, Minecraft mc) {
+        int w = mc.getWindow().getGuiScaledWidth();
+        int h = mc.getWindow().getGuiScaledHeight();
+        sampleCursor(mc);
+
+        g.fill(0, 0, w, h, 0x38000000);
+        String title = "Draw the slash with your mouse";
+        String sub = "Let go of G to lock it in, then hold right click to charge";
+        g.drawString(mc.font, title, (w - mc.font.width(title)) / 2, 24, 0xFFFFE9A0, true);
+        g.drawString(mc.font, sub, (w - mc.font.width(sub)) / 2, 36, 0xFFB5BCCB, true);
+
+        // the stroke so far, joined up
+        double[] prev = null;
+        for (double[] p : STROKE) {
+            if (prev != null) {
+                double dist = Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+                int steps = Math.max(1, (int) (dist / 2));
+                for (int i = 1; i <= steps; i++) {
+                    dot(g, prev[0] + (p[0] - prev[0]) * i / steps, prev[1] + (p[1] - prev[1]) * i / steps, 1, 0xFFFFD34D);
+                }
+            }
+            prev = p;
+        }
+        // current cursor
+        if (!STROKE.isEmpty()) {
+            double[] last = STROKE.get(STROKE.size() - 1);
+            dot(g, last[0], last[1], 2, 0xFFFFFFFF);
+        }
+        // the cut the game will use, through the middle of what you drew
+        double ang = fitScreenAngle();
+        if (!Double.isNaN(ang)) {
+            double mx = 0, my = 0;
+            for (double[] p : STROKE) { mx += p[0]; my += p[1]; }
+            mx /= STROKE.size(); my /= STROKE.size();
+            line(g, mx, my, ang, 70, 0xCCFFFFFF);
+            String a = "Angle: " + fitRoll() + " degrees";
+            g.drawString(mc.font, a, (w - mc.font.width(a)) / 2, h - 40, 0xFFFFFFFF, true);
+        }
+    }
+
+    // ------------------------------------------------------------------ HUD panel
+
     private static void renderHud(GuiGraphics g, DeltaTracker tickCounter) {
         Minecraft mc = Minecraft.getInstance();
         if (!known || mc.player == null || mc.options.hideGui) return;
+        if (drawing) renderDrawOverlay(g, mc);
 
         final int barW = 130, barH = 9;
         int x = mc.getWindow().getGuiScaledWidth() - barW - 10;
         int y = 8;
         boolean charging = chargeTicks > 0;
-        int bottom = y + 11 + barH + 5 + (charging ? 9 : 0) + 11;
+        int bottom = y + 11 + barH + 5 + (charging ? 9 : 0) + 13;
 
         // panel
         g.fill(x - 5, y - 4, x + barW + 5, bottom, 0xB0080A10);
@@ -125,8 +247,10 @@ public class SoulbladeClient implements ClientModInitializer {
             rowBottom += 9;
         }
 
-        // slash angle (press G)
-        String angleName = PlayerEnergy.ANGLE_NAMES[Math.floorMod(angle, PlayerEnergy.ANGLE_NAMES.length)];
-        g.drawString(mc.font, "Angle: " + angleName + "  [G]", x, rowBottom + 1, 0xFFB5BCCB, true);
+        // the slash you drew: a little line at its angle, plus the number
+        String angleText = "Slash " + angle + "\u00B0  [hold G]";
+        g.drawString(mc.font, angleText, x, rowBottom + 1, 0xFFB5BCCB, true);
+        double screenAngle = -Math.toRadians(90.0 - angle);   // roll -> screen angle (y down)
+        line(g, x + barW - 8, rowBottom + 5, screenAngle, 6, 0xFFFFD34D);
     }
 }

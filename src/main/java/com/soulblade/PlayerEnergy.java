@@ -15,8 +15,6 @@ import net.minecraft.world.entity.player.Player;
  */
 public record PlayerEnergy(int energy, int kills, boolean unlimited, int angle) {
 
-    public static final String[] ANGLE_NAMES = {"Vertical", "Diagonal /", "Sideways", "Diagonal \\"};
-
     public static final Codec<PlayerEnergy> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("energy").forGetter(PlayerEnergy::energy),
             Codec.INT.fieldOf("kills").forGetter(PlayerEnergy::kills),
@@ -81,9 +79,9 @@ public record PlayerEnergy(int energy, int kills, boolean unlimited, int angle) 
         set(player, new PlayerEnergy(Math.max(e.energy, 100), e.kills, e.unlimited, e.angle));
     }
 
-    /** Switches the slash angle: vertical -> diagonal / -> sideways -> diagonal \\ -> vertical. */
-    public static void cycleAngle(ServerPlayer player) {
+    /** Sets the slash angle you drew (degrees, 0-179). */
+    public static void setAngle(ServerPlayer player, int degrees) {
         PlayerEnergy e = get(player);
-        set(player, new PlayerEnergy(e.energy, e.kills, e.unlimited, (e.angle + 1) % 4));
+        set(player, new PlayerEnergy(e.energy, e.kills, e.unlimited, Math.floorMod(degrees, 180)));
     }
 }

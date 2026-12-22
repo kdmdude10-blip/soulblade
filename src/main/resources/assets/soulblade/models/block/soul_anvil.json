@@ -3,6 +3,7 @@
     "front": "soulblade:block/soul_anvil_front",
     "rust": "soulblade:block/soul_anvil_rust",
     "stone": "soulblade:block/soul_anvil_stone",
+    "stump": "soulblade:block/soul_anvil_stump",
     "top": "soulblade:block/soul_anvil_top",
     "particle": "soulblade:block/soul_anvil_rust"
   },
@@ -20,28 +21,16 @@
       ],
       "faces": {
         "north": {
-          "uv": [
-            1,
-            10,
-            15,
-            16
-          ],
-          "texture": "#front"
+          "texture": "#stump"
         },
         "south": {
-          "uv": [
-            1,
-            10,
-            15,
-            16
-          ],
-          "texture": "#front"
+          "texture": "#stump"
         },
         "east": {
-          "texture": "#stone"
+          "texture": "#stump"
         },
         "west": {
-          "texture": "#stone"
+          "texture": "#stump"
         },
         "up": {
           "texture": "#stone"

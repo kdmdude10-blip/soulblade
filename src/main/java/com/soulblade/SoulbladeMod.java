@@ -75,9 +75,9 @@ public class SoulbladeMod implements ModInitializer {
 
         // Networking: sends your energy to your screen for the HUD bar
         PayloadTypeRegistry.playS2C().register(EnergySyncPayload.TYPE, EnergySyncPayload.CODEC);
-        PayloadTypeRegistry.playC2S().register(CycleAnglePayload.TYPE, CycleAnglePayload.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(CycleAnglePayload.TYPE,
-                (payload, context) -> PlayerEnergy.cycleAngle(context.player()));
+        PayloadTypeRegistry.playC2S().register(SetAnglePayload.TYPE, SetAnglePayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SetAnglePayload.TYPE,
+                (payload, context) -> PlayerEnergy.setAngle(context.player(), payload.angle()));
 
         // The Soul Forge crafting (floating parts)
         UseBlockCallback.EVENT.register(Altar::onUse);
