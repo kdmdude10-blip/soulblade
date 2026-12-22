@@ -68,7 +68,7 @@ public final class SwordCharge {
         PlayerEnergy e = PlayerEnergy.get(p);
         if (!e.unlimited() && e.energy() < EnergyRules.MIN_ENERGY_TO_FIRE) {
             p.displayClientMessage(Component.literal("Need at least " + EnergyRules.MIN_ENERGY_TO_FIRE
-                    + "% energy (you have " + e.energy() + "%)").withStyle(ChatFormatting.RED), true);
+                    + " energy (you have " + e.energy() + ")").withStyle(ChatFormatting.RED), true);
             return;
         }
 

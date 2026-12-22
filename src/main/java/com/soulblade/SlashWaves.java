@@ -91,7 +91,7 @@ public final class SlashWaves {
         // path length -> spacing so very big shapes don't flood the server with particles
         double len = 0;
         for (int i = 1; i < n; i++) len += Math.hypot(w.sx[i] - w.sx[i - 1], w.sy[i] - w.sy[i - 1]);
-        double spacing = Math.max(0.5, len / 70.0);
+        double spacing = Math.max(0.4, len / 55.0);
         List<double[]> dense = new ArrayList<>();
         for (int i = 0; i < n - 1; i++) {
             double seg = Math.hypot(w.sx[i + 1] - w.sx[i], w.sy[i + 1] - w.sy[i]);
@@ -143,6 +143,7 @@ public final class SlashWaves {
         double available = free ? Double.MAX_VALUE : pe.energy() - w.breakDebt;
         Set<Long> seen = new HashSet<>();
         double spent = 0;
+        double hearts = w.damage / 2.0;                                       // how hard this slash hits
 
         for (int i = 0; i < w.dx.length; i++) {
             BlockPos bp = BlockPos.containing(point(w, w.dx[i], w.dy[i], w.df[i]));
@@ -153,6 +154,9 @@ public final class SlashWaves {
             float hardness = state.getDestroySpeed(w.level, bp);
             if (hardness < 0) continue;                                       // bedrock and other unbreakable blocks
             if (state.is(SoulbladeMod.SOUL_ANVIL)) continue;                  // never break the forge
+
+            double needHearts = EnergyRules.BREAK_MIN_HEARTS + hardness * EnergyRules.BREAK_HEARTS_PER_HARDNESS;
+            if (hearts < needHearts) continue;                                // not powerful enough to break this block
 
             double cost = EnergyRules.BREAK_BASE_COST + hardness * EnergyRules.BREAK_PER_HARDNESS;
             if (!free && spent + cost > available) continue;                  // not enough energy for this block
@@ -173,14 +177,17 @@ public final class SlashWaves {
         CommandSourceStack src = Cmd.source(w.level, w.front);
         for (int i = 0; i < w.dx.length; i++) {
             Vec3 p = point(w, w.dx[i], w.dy[i], w.df[i]);
-            Cmd.goldDust(w.level, src, p.x, p.y, p.z, 1.0f, 0.88f, 0.30f, 1.5f);
+            // bright leading edge
+            Cmd.goldDust(w.level, src, p.x, p.y, p.z, 1.0f, 0.90f, 0.35f, 2.0f, 4, 0.14);
+            // the body of the ribbon, just behind it
+            Vec3 q = p.subtract(w.dir.scale(0.45));
+            Cmd.goldDust(w.level, src, q.x, q.y, q.z, 1.0f, 0.72f, 0.10f, 1.8f, 3, 0.20);
+            // a fading trail
             if (i % 2 == 0) {
-                Vec3 q = p.subtract(w.dir.scale(0.35));
-                Cmd.goldDust(w.level, src, q.x, q.y, q.z, 1.0f, 0.66f, 0.06f, 1.2f);
+                Vec3 r = p.subtract(w.dir.scale(1.0));
+                Cmd.goldDust(w.level, src, r.x, r.y, r.z, 0.85f, 0.55f, 0.05f, 1.4f, 2, 0.26);
             }
         }
-        Vec3 mid = point(w, 0, 0, 0);
-        w.level.sendParticles(ParticleTypes.WAX_ON, mid.x, mid.y, mid.z, 4, w.extent * 0.4, w.extent * 0.4, 0.2, 0.0);
     }
 
     private static double distToSegment(double px, double py, double ax, double ay, double bx, double by) {

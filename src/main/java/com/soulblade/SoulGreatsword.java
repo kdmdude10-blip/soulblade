@@ -37,7 +37,7 @@ public class SoulGreatsword extends Item {
             PlayerEnergy e = PlayerEnergy.get(player);
             if (!e.unlimited() && e.energy() < EnergyRules.MIN_ENERGY_TO_FIRE) {
                 ((ServerPlayer) player).displayClientMessage(Component.literal("Need at least "
-                        + EnergyRules.MIN_ENERGY_TO_FIRE + "% energy (you have " + e.energy() + "%)")
+                        + EnergyRules.MIN_ENERGY_TO_FIRE + " energy (you have " + e.energy() + ")")
                         .withStyle(ChatFormatting.RED), true);
                 return InteractionResult.FAIL;
             }
@@ -58,7 +58,7 @@ public class SoulGreatsword extends Item {
                 .withStyle(ChatFormatting.GOLD));
         tip.accept(Component.literal("Every 0.5s held: +2 hearts, +5 blocks (1s = 4 hearts, 5s = 20)")
                 .withStyle(ChatFormatting.GRAY));
-        tip.accept(Component.literal("Hold G and draw the shape of the slash. Breaking blocks costs energy.")
+        tip.accept(Component.literal("Hold G and draw the shape of the slash. A big enough charge breaks blocks (and costs energy).")
                 .withStyle(ChatFormatting.GRAY));
     }
 }

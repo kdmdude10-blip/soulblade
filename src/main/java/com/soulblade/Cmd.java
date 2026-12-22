@@ -30,16 +30,16 @@ public final class Cmd {
         return exec(level, source(level, at), cmd);
     }
 
-    /** One gold dust particle. Falls back to gold sparkles if the dust command isn't accepted. */
+    /** A puff of gold dust (count particles spread around the point). Falls back to gold sparkles if the dust command isn't accepted. */
     public static void goldDust(ServerLevel level, CommandSourceStack src, double x, double y, double z,
-                                float r, float g, float b, float scale) {
+                                float r, float g, float b, float scale, int count, double spread) {
         if (dustWorks) {
             String cmd = String.format(Locale.ROOT,
-                    "particle minecraft:dust{color:[%.2f,%.2f,%.2f],scale:%.2f} %.3f %.3f %.3f 0.03 0.03 0.03 0 1 force",
-                    r, g, b, scale, x, y, z);
+                    "particle minecraft:dust{color:[%.2f,%.2f,%.2f],scale:%.2f} %.3f %.3f %.3f %.2f %.2f %.2f 0 %d force",
+                    r, g, b, scale, x, y, z, spread, spread, spread, count);
             if (exec(level, src, cmd) > 0) return;
             dustWorks = false;
         }
-        level.sendParticles(ParticleTypes.WAX_ON, x, y, z, 1, 0.05, 0.05, 0.05, 0.0);
+        level.sendParticles(ParticleTypes.WAX_ON, x, y, z, count, spread, spread, spread, 0.0);
     }
 }

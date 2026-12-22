@@ -116,7 +116,7 @@ public class SoulbladeMod implements ModInitializer {
                         .then(Commands.literal("fill").executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
                             PlayerEnergy.fill(p);
-                            ctx.getSource().sendSuccess(() -> Component.literal("Energy filled to 100%."), false);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Energy filled to 100."), false);
                             return 1;
                         }))
                         .then(Commands.literal("add").then(
@@ -126,7 +126,7 @@ public class SoulbladeMod implements ModInitializer {
                                             final int n = IntegerArgumentType.getInteger(ctx, "amount");
                                             PlayerEnergy.add(p, n);
                                             ctx.getSource().sendSuccess(
-                                                    () -> Component.literal("Energy changed by " + n + "%."), false);
+                                                    () -> Component.literal("Energy changed by " + n + "."), false);
                                             return 1;
                                         })))));
     }

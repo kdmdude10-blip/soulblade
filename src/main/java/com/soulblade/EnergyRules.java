@@ -36,6 +36,11 @@ public final class EnergyRules {
     // ---- Breaking blocks costs energy, paid as the slash flies. Tougher blocks cost more. ----
     // cost per block = BREAK_BASE_COST + hardness * BREAK_PER_HARDNESS  (dirt ~0.4, stone ~0.45, obsidian ~5)
     // When you run out of energy the slash keeps flying and hurting things, but stops breaking blocks.
+    // A slash only breaks a block if it hits hard enough (its hearts of damage). Weak slashes break nothing.
+    //   hearts needed = BREAK_MIN_HEARTS + hardness * BREAK_HEARTS_PER_HARDNESS
+    //   (stone needs about 9 hearts, iron ore 10, deepslate 10, obsidian 48)
+    public static final double BREAK_MIN_HEARTS = 8.0;
+    public static final double BREAK_HEARTS_PER_HARDNESS = 0.8;
     public static final double BREAK_BASE_COST = 0.3;
     public static final double BREAK_PER_HARDNESS = 0.1;
 

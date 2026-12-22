@@ -4,7 +4,7 @@ ENERGY (percent, no upper limit)
   Kills: farm animals +2, hostile mobs +4, hoglins/piglins +3, endermen +5.
   Passive recovery (only up to 100%): +1 every 5 s normally, +1 every 1 s after standing still for 5 s,
   and +1 every 0.25 s while sleeping in a bed.
-  The energy panel is in the top right. The white tick marks the 10% you need to start charging.
+  The energy panel is in the top right and only shows while you hold the sword. The white tick marks the 10 energy you need to start charging.
   /soulenergy unlimited    toggles infinite energy for you
   /soulenergy fill         brings you up to 100%
   /soulenergy add <n>      adds n percent (negative removes)
@@ -20,7 +20,9 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   an X, a wave...). Let go of G to lock it in. The slash then flies out in the shape you drew, as big as your charge allows.
   Your cursor is freed while you draw, so the camera doesn't move. The shape is saved until you draw a new one.
   You can bind the draw key to a mouse button in Controls.
-  BREAKING BLOCKS COSTS ENERGY: each block the slash breaks takes a little energy (about 0.4 for dirt or stone,
+  BREAKING BLOCKS needs a big enough hit AND energy. The slash only breaks a block if it hits hard enough:
+     stone about 9 hearts (hold ~2.5 s), iron ore / deepslate about 10-11 (3 s), obsidian 48 (12 s).
+  Weak slashes break nothing. Then, for every block it does break, it takes a little energy: each block the slash breaks takes a little energy (about 0.4 for dirt or stone,
   more for tough blocks like obsidian). When you run out, the slash keeps flying and hurting things but stops
   breaking blocks. Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
 
