@@ -16,9 +16,13 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   You can keep holding past 5 s for even more, as long as your energy can pay for it.
   A shot costs 1.5 energy per heart (4 hearts = 6, 20 hearts = 30). A quick tap = 1 heart.
   The slash breaks blocks it passes through (not bedrock) and flies through water.
-  DRAW THE SLASH: hold G with the sword in your hand and move the mouse to draw the cut you want
-  (up and down, sideways, any diagonal). Let go of G to lock it in, then hold right click to charge and fire.
-  Your cursor is freed while you draw, so the camera doesn't move. You can bind it to a mouse button in Controls.
+  DRAW THE SLASH: hold G with the sword in your hand and draw ANY shape with the mouse (a line, a curve, a zigzag,
+  an X, a wave...). Let go of G to lock it in. The slash then flies out in the shape you drew, as big as your charge allows.
+  Your cursor is freed while you draw, so the camera doesn't move. The shape is saved until you draw a new one.
+  You can bind the draw key to a mouse button in Controls.
+  BREAKING BLOCKS COSTS ENERGY: each block the slash breaks takes a little energy (about 0.4 for dirt or stone,
+  more for tough blocks like obsidian). When you run out, the slash keeps flying and hurting things but stops
+  breaking blocks. Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
 
 MAKING THE SWORD (the Soul Forge)
   The three parts are engraved on the stone block the anvil sits on.
