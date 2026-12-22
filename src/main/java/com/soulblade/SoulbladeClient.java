@@ -34,6 +34,8 @@ public class SoulbladeClient implements ClientModInitializer {
     private static volatile List<Integer> shape = List.of();
 
     private static KeyMapping drawKey;
+    private static KeyMapping fastKey;
+    private static boolean lastFast = false;
     private static boolean drawing = false;
     private static final List<double[]> STROKE = new ArrayList<>();   // points in GUI coordinates
 
@@ -48,15 +50,26 @@ public class SoulbladeClient implements ClientModInitializer {
             shape = payload.shape();
             known = true;
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { known = false; drawing = false; });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { known = false; drawing = false; lastFast = false; });
 
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(SoulbladeMod.MOD_ID, "main"));
         drawKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.soulblade.draw_slash", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
+        // hold mouse button 4 (the side button) to charge faster. You can rebind it in Controls.
+        fastKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.soulblade.fast_charge", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (drawKey.consumeClick()) { /* we use isDown() below */ }
+            while (fastKey.consumeClick()) { /* we use isDown() below */ }
+
+            // tell the server when the fast-charge key goes down or up
+            boolean fast = fastKey.isDown();
+            if (fast != lastFast && client.player != null) {
+                lastFast = fast;
+                ClientPlayNetworking.send(new FastChargePayload(fast));
+            }
 
             boolean down = drawKey.isDown();
             if (!drawing && down && holdingSword(client) && client.screen == null) {
@@ -67,7 +80,8 @@ public class SoulbladeClient implements ClientModInitializer {
 
             if (client.player != null && client.player.isUsingItem()
                     && client.player.getUseItem().getItem() instanceof SoulGreatsword) {
-                chargeTicks = Math.min(EnergyRules.STEP_TICKS * EnergyRules.MAX_STEPS, chargeTicks + 1);
+                int inc = fastKey.isDown() ? EnergyRules.FAST_CHARGE_MULTIPLIER : 1;
+                chargeTicks = Math.min(EnergyRules.STEP_TICKS * EnergyRules.MAX_STEPS, chargeTicks + inc);
             } else {
                 chargeTicks = 0;
             }

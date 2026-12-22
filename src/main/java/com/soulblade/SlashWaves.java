@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,24 +22,31 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The slash flies forward in the exact shape you drew. It breaks blocks it passes through (that costs energy),
- * flies through water, and hits every creature it passes once.
+ * The slash is a solid gold crescent in the shape you drew. It is built from thin gold blocks
+ * (display entities) that glide forward on their own, so it looks like a real blade of light, not mist.
+ * It breaks blocks it passes through (if it hits hard enough, and it costs energy), flies through water,
+ * and hurts every creature it passes once.
  */
 public final class SlashWaves {
     private SlashWaves() {}
 
     private static final boolean BREAK_BLOCKS = true;
     private static final boolean DROP_BLOCKS = true;
+    private static final String BLADE_BLOCK = "minecraft:gold_block";
+
+    private static long nextId = 0;
 
     private static final class Wave {
+        long id;
+        int flightTicks;
         ServerLevel level;
         UUID owner;
         Vec3 front, dir, right, up;
         double traveled, range, speed, extent;
         float damage;
         double[] sx, sy, sf;          // the drawn shape in blocks: right, up, and forward offset
-        double[] dx, dy, df;          // the same shape, filled in with extra points for particles and breaking
-        double breakDebt;             // energy owed for blocks broken so far (whole units are paid as we go)
+        double[] dx, dy, df;          // the same shape, filled in with extra points for breaking blocks
+        double breakDebt;
         final Set<UUID> hit = new HashSet<>();
     }
 
@@ -47,6 +55,7 @@ public final class SlashWaves {
     public static void spawn(ServerLevel level, ServerPlayer player, float damage, double range, double radius,
                              List<Integer> shape) {
         Wave w = new Wave();
+        w.id = ++nextId;
         w.level = level;
         w.owner = player.getUUID();
         w.dir = player.getLookAngle().normalize();
@@ -57,9 +66,11 @@ public final class SlashWaves {
         w.range = range;
         w.damage = damage;
         w.speed = Math.max(1.0, Math.min(3.0, range / 30.0));   // long slashes fly faster
+        w.flightTicks = Math.max(1, Math.min(59, (int) Math.ceil(range / w.speed)));
         w.front = player.getEyePosition().add(w.dir.scale(1.5)).add(0, -0.3, 0);
 
         buildShape(w, shape, radius * 1.1);
+        spawnBlade(w);
         ACTIVE.add(w);
 
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
@@ -88,7 +99,6 @@ public final class SlashWaves {
             double r = Math.min(1.5, Math.hypot(w.sx[i], w.sy[i]) / half);
             w.sf[i] = -0.35 * half * r * r;                    // tips trail behind the middle
         }
-        // path length -> spacing so very big shapes don't flood the server with particles
         double len = 0;
         for (int i = 1; i < n; i++) len += Math.hypot(w.sx[i] - w.sx[i - 1], w.sy[i] - w.sy[i - 1]);
         double spacing = Math.max(0.4, len / 55.0);
@@ -109,13 +119,92 @@ public final class SlashWaves {
         for (int i = 0; i < dense.size(); i++) { w.dx[i] = dense.get(i)[0]; w.dy[i] = dense.get(i)[1]; w.df[i] = dense.get(i)[2]; }
     }
 
+    // ------------------------------------------------------------------ the visible blade
+
+    private static Vec3 rel(Wave w, int i) {
+        return w.right.scale(w.sx[i]).add(w.up.scale(w.sy[i])).add(w.dir.scale(w.sf[i]));
+    }
+
+    /** Rotation (as a quaternion x,y,z,w) whose columns are the three given axes. */
+    private static double[] quat(Vec3 x, Vec3 y, Vec3 z) {
+        double m00 = x.x, m10 = x.y, m20 = x.z, m01 = y.x, m11 = y.y, m21 = y.z, m02 = z.x, m12 = z.y, m22 = z.z;
+        double tr = m00 + m11 + m22, qw, qx, qy, qz;
+        if (tr > 0) {
+            double s = Math.sqrt(tr + 1.0) * 2;
+            qw = 0.25 * s; qx = (m21 - m12) / s; qy = (m02 - m20) / s; qz = (m10 - m01) / s;
+        } else if (m00 > m11 && m00 > m22) {
+            double s = Math.sqrt(1.0 + m00 - m11 - m22) * 2;
+            qw = (m21 - m12) / s; qx = 0.25 * s; qy = (m01 + m10) / s; qz = (m02 + m20) / s;
+        } else if (m11 > m22) {
+            double s = Math.sqrt(1.0 + m11 - m00 - m22) * 2;
+            qw = (m02 - m20) / s; qx = (m01 + m10) / s; qy = 0.25 * s; qz = (m12 + m21) / s;
+        } else {
+            double s = Math.sqrt(1.0 + m22 - m00 - m11) * 2;
+            qw = (m10 - m01) / s; qx = (m02 + m20) / s; qy = (m12 + m21) / s; qz = 0.25 * s;
+        }
+        return new double[]{qx, qy, qz, qw};
+    }
+
+    /**
+     * Builds the blade: one thin gold block per piece of the drawn line, thickest in the middle and thin at the tips,
+     * then tells all of them to glide forward together.
+     */
+    private static void spawnBlade(Wave w) {
+        CommandSourceStack src = Cmd.source(w.level, w.front);
+        String tag = "sbw" + w.id;
+        int n = w.sx.length;
+        double f = Math.max(0.7, Math.min(1.6, w.extent / 4.0));
+
+        for (int i = 0; i < n - 1; i++) {
+            Vec3 a = rel(w, i), b = rel(w, i + 1);
+            Vec3 seg = b.subtract(a);
+            double len = seg.length();
+            if (len < 0.05) continue;
+            Vec3 s = seg.scale(1.0 / len);
+            Vec3 nrm = w.dir.cross(s);
+            if (nrm.lengthSqr() < 1.0E-6) continue;
+            nrm = nrm.normalize();
+            Vec3 d = s.cross(nrm).normalize();
+
+            double bell = Math.sin(Math.PI * (i + 0.5) / (n - 1));
+            double thick = (0.18 + 0.45 * bell) * f;       // how thick the band is
+            double depth = (0.5 + 0.9 * bell) * f;         // how far it trails back
+            double length = len + thick * 0.6;             // a little overlap so there are no gaps
+
+            Vec3 mid = a.add(b).scale(0.5);
+            Vec3 off = s.scale(0.5 * length).add(nrm.scale(0.5 * thick)).add(d.scale(0.5 * depth));
+            Vec3 tr = mid.subtract(off);
+            double[] q = quat(s, nrm, d);
+
+            String cmd = String.format(Locale.ROOT,
+                    "summon minecraft:block_display %.3f %.3f %.3f {block_state:{Name:\"%s\"},"
+                            + "brightness:{sky:15,block:15},teleport_duration:%d,Tags:[\"sb_wave\",\"%s\"],"
+                            + "transformation:{left_rotation:[%.5ff,%.5ff,%.5ff,%.5ff],right_rotation:[0f,0f,0f,1f],"
+                            + "translation:[%.4ff,%.4ff,%.4ff],scale:[%.4ff,%.4ff,%.4ff]}}",
+                    w.front.x, w.front.y, w.front.z, BLADE_BLOCK, w.flightTicks, tag,
+                    q[0], q[1], q[2], q[3], tr.x, tr.y, tr.z, length, thick, depth);
+            Cmd.exec(w.level, src, cmd);
+        }
+
+        // one teleport for all the pieces; "teleport_duration" makes them glide smoothly instead of jumping
+        Vec3 travel = w.dir.scale(w.range);
+        Cmd.exec(w.level, src, String.format(Locale.ROOT,
+                "execute as @e[tag=%s] at @s run tp @s ~%.3f ~%.3f ~%.3f", tag, travel.x, travel.y, travel.z));
+    }
+
+    private static void removeBlade(Wave w) {
+        Cmd.run(w.level, w.front, "kill @e[tag=sbw" + w.id + "]");
+    }
+
+    // ------------------------------------------------------------------ flying, breaking, hurting
+
     public static void tick(MinecraftServer server) {
         if (ACTIVE.isEmpty()) return;
         Iterator<Wave> it = ACTIVE.iterator();
         while (it.hasNext()) {
             Wave w = it.next();
             ServerPlayer owner = server.getPlayerList().getPlayer(w.owner);
-            if (owner == null || owner.level() != w.level) { it.remove(); continue; }
+            if (owner == null || owner.level() != w.level) { removeBlade(w); it.remove(); continue; }
 
             int sub = (int) Math.ceil(w.speed);               // steps of at most one block so nothing is skipped
             double stepLen = w.speed / sub;
@@ -125,16 +214,27 @@ public final class SlashWaves {
                 if (BREAK_BLOCKS) breakBlocks(w, owner);
                 damage(w, owner);
             }
-            drawShape(w);
+            sparkle(w);
 
-            if (w.traveled >= w.range) it.remove();
+            if (w.traveled >= w.range) { removeBlade(w); it.remove(); }
         }
     }
 
-    public static void clear() { ACTIVE.clear(); }
+    /** Called when the server stops so no blades are left floating in the world. */
+    public static void clear() {
+        for (Wave w : ACTIVE) removeBlade(w);
+        ACTIVE.clear();
+    }
 
     private static Vec3 point(Wave w, double x, double y, double f) {
         return w.front.add(w.right.scale(x)).add(w.up.scale(y)).add(w.dir.scale(f));
+    }
+
+    private static void sparkle(Wave w) {
+        for (int i = 0; i < w.dx.length; i += 4) {
+            Vec3 p = point(w, w.dx[i], w.dy[i], w.df[i]);
+            w.level.sendParticles(ParticleTypes.WAX_ON, p.x, p.y, p.z, 1, 0.12, 0.12, 0.12, 0.0);
+        }
     }
 
     private static void breakBlocks(Wave w, ServerPlayer owner) {
@@ -156,7 +256,7 @@ public final class SlashWaves {
             if (state.is(SoulbladeMod.SOUL_ANVIL)) continue;                  // never break the forge
 
             double needHearts = EnergyRules.BREAK_MIN_HEARTS + hardness * EnergyRules.BREAK_HEARTS_PER_HARDNESS;
-            if (hearts < needHearts) continue;                                // not powerful enough to break this block
+            if (hearts < needHearts) continue;                                // not powerful enough to break blocks
 
             double cost = EnergyRules.BREAK_BASE_COST + hardness * EnergyRules.BREAK_PER_HARDNESS;
             if (!free && spent + cost > available) continue;                  // not enough energy for this block
@@ -169,23 +269,6 @@ public final class SlashWaves {
             if (whole > 0) {
                 PlayerEnergy.spend(owner, whole);
                 w.breakDebt -= whole;
-            }
-        }
-    }
-
-    private static void drawShape(Wave w) {
-        CommandSourceStack src = Cmd.source(w.level, w.front);
-        for (int i = 0; i < w.dx.length; i++) {
-            Vec3 p = point(w, w.dx[i], w.dy[i], w.df[i]);
-            // bright leading edge
-            Cmd.goldDust(w.level, src, p.x, p.y, p.z, 1.0f, 0.90f, 0.35f, 2.0f, 4, 0.14);
-            // the body of the ribbon, just behind it
-            Vec3 q = p.subtract(w.dir.scale(0.45));
-            Cmd.goldDust(w.level, src, q.x, q.y, q.z, 1.0f, 0.72f, 0.10f, 1.8f, 3, 0.20);
-            // a fading trail
-            if (i % 2 == 0) {
-                Vec3 r = p.subtract(w.dir.scale(1.0));
-                Cmd.goldDust(w.level, src, r.x, r.y, r.z, 0.85f, 0.55f, 0.05f, 1.4f, 2, 0.26);
             }
         }
     }

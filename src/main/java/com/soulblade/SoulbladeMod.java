@@ -76,6 +76,9 @@ public class SoulbladeMod implements ModInitializer {
         // Networking: sends your energy to your screen for the HUD bar
         PayloadTypeRegistry.playS2C().register(EnergySyncPayload.TYPE, EnergySyncPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SetShapePayload.TYPE, SetShapePayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(FastChargePayload.TYPE, FastChargePayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(FastChargePayload.TYPE,
+                (payload, context) -> SwordCharge.setFast(context.player().getUUID(), payload.fast()));
         ServerPlayNetworking.registerGlobalReceiver(SetShapePayload.TYPE,
                 (payload, context) -> PlayerEnergy.setShape(context.player(), payload.points()));
 

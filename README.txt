@@ -20,11 +20,13 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   an X, a wave...). Let go of G to lock it in. The slash then flies out in the shape you drew, as big as your charge allows.
   Your cursor is freed while you draw, so the camera doesn't move. The shape is saved until you draw a new one.
   You can bind the draw key to a mouse button in Controls.
-  BREAKING BLOCKS needs a big enough hit AND energy. The slash only breaks a block if it hits hard enough:
-     stone about 9 hearts (hold ~2.5 s), iron ore / deepslate about 10-11 (3 s), obsidian 48 (12 s).
-  Weak slashes break nothing. Then, for every block it does break, it takes a little energy: each block the slash breaks takes a little energy (about 0.4 for dirt or stone,
-  more for tough blocks like obsidian). When you run out, the slash keeps flying and hurting things but stops
-  breaking blocks. Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
+  FAST CHARGE: hold mouse button 4 (the side button) while charging and the hold time runs twice as fast.
+  You can rebind it under Controls -> Soulblade.
+  BREAKING BLOCKS: once the slash hits for 8 hearts (a 2 second hold) it breaks the blocks it passes through.
+  Weaker slashes break nothing. Every block it breaks takes a little energy (about 0.4 for dirt or stone, more for tough
+  blocks like obsidian). When you run out of energy it keeps flying and hurting things but stops breaking blocks.
+  Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
+  The slash is a solid gold crescent in the shape you drew.
 
 MAKING THE SWORD (the Soul Forge)
   The three parts are engraved on the stone block the anvil sits on.

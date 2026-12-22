@@ -58,7 +58,9 @@ public class SoulGreatsword extends Item {
                 .withStyle(ChatFormatting.GOLD));
         tip.accept(Component.literal("Every 0.5s held: +2 hearts, +5 blocks (1s = 4 hearts, 5s = 20)")
                 .withStyle(ChatFormatting.GRAY));
-        tip.accept(Component.literal("Hold G and draw the shape of the slash. A big enough charge breaks blocks (and costs energy).")
+        tip.accept(Component.literal("Hold mouse button 4 while charging to charge faster")
+                .withStyle(ChatFormatting.GRAY));
+        tip.accept(Component.literal("Hold G and draw the shape of the slash. Hit for 8+ hearts to break blocks (costs energy).")
                 .withStyle(ChatFormatting.GRAY));
     }
 }

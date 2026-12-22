@@ -1,7 +1,9 @@
 package com.soulblade;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.ChatFormatting;
@@ -24,14 +26,22 @@ public final class SwordCharge {
     private SwordCharge() {}
 
     private static final Map<UUID, Integer> CHARGE = new HashMap<>();
+    private static final Set<UUID> FAST = new HashSet<>();   // players holding the fast-charge key
+
+    public static void setFast(UUID id, boolean fast) {
+        if (fast) FAST.add(id); else FAST.remove(id);
+    }
 
     public static void tick(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             UUID id = p.getUUID();
             boolean using = p.isUsingItem() && p.getUseItem().getItem() instanceof SoulGreatsword;
             if (using) {
-                int t = CHARGE.merge(id, 1, Integer::sum);
-                chargeFeedback(p, t);
+                int inc = FAST.contains(id) ? EnergyRules.FAST_CHARGE_MULTIPLIER : 1;
+                int prev = CHARGE.getOrDefault(id, 0);
+                int t = prev + inc;
+                CHARGE.put(id, t);
+                chargeFeedback(p, prev, t);
             } else if (CHARGE.containsKey(id)) {
                 int ticks = CHARGE.remove(id);
                 ItemStack sword = heldSword(p);
@@ -39,12 +49,12 @@ public final class SwordCharge {
             }
         }
         CHARGE.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+        FAST.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
     }
 
-    private static void chargeFeedback(ServerPlayer p, int t) {
-        if (t % EnergyRules.STEP_TICKS != 0) return;
+    private static void chargeFeedback(ServerPlayer p, int prevTicks, int t) {
         int held = EnergyRules.stepsFor(t);
-        if (held < 1) return;
+        if (held < 1 || held == EnergyRules.stepsFor(prevTicks)) return;   // only when a new step is reached
         PlayerEnergy e = PlayerEnergy.get(p);
         int afford = EnergyRules.maxStepsAffordable(e.energy(), e.unlimited());
         ServerLevel level = (ServerLevel) p.level();

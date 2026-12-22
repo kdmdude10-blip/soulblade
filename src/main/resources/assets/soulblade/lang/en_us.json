@@ -4,5 +4,6 @@
   "item.soulblade.energy_handle": "Energy Handle",
   "block.soulblade.soul_anvil": "Soul Forge",
   "key.category.soulblade.main": "Soulblade",
-  "key.soulblade.draw_slash": "Draw slash angle (hold)"
+  "key.soulblade.draw_slash": "Draw slash shape (hold)",
+  "key.soulblade.fast_charge": "Fast charge (hold)"
 }
