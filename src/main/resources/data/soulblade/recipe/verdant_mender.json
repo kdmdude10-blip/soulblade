@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:diamond_sword",
+    "minecraft:glistering_melon_slice",
+    "minecraft:glistering_melon_slice",
+    "minecraft:glistering_melon_slice",
+    "minecraft:emerald",
+    "minecraft:emerald",
+    "minecraft:golden_apple"
+  ],
+  "result": { "id": "soulblade:verdant_mender", "count": 1 }
+}

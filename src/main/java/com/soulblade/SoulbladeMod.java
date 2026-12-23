@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -21,6 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -33,6 +36,7 @@ public class SoulbladeMod implements ModInitializer {
     public static final String MOD_ID = "soulblade";
 
     public static Item SOUL_GREATSWORD;
+    public static Item HEAL_SWORD;
     public static Item ENERGY_STEEL;
     public static Item ENERGY_HANDLE;
     public static Block SOUL_ANVIL;
@@ -47,6 +51,7 @@ public class SoulbladeMod implements ModInitializer {
     public void onInitialize() {
         // Items
         SOUL_GREATSWORD = register("soul_greatsword", SoulGreatsword::new);
+        HEAL_SWORD = register("verdant_mender", HealSword::new);
         ENERGY_STEEL = register("energy_steel", p -> new Item(p.rarity(Rarity.RARE)));
         ENERGY_HANDLE = register("energy_handle", p -> new Item(p.rarity(Rarity.RARE)));
 
@@ -65,7 +70,7 @@ public class SoulbladeMod implements ModInitializer {
                 new BlockItem(SOUL_ANVIL, new Item.Properties().setId(anvilItemKey).useBlockDescriptionPrefix()));
 
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT)
-                .register(entries -> entries.accept(SOUL_GREATSWORD));
+                .register(entries -> { entries.accept(SOUL_GREATSWORD); entries.accept(HEAL_SWORD); });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> {
             entries.accept(ENERGY_STEEL);
             entries.accept(ENERGY_HANDLE);
@@ -85,6 +90,16 @@ public class SoulbladeMod implements ModInitializer {
         // The Soul Forge crafting (floating parts)
         UseBlockCallback.EVENT.register(Altar::onUse);
 
+        // Verdant Mender: right click a player with the sword to select / unselect them for healing
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+            if (!(player.getMainHandItem().getItem() instanceof HealSword)) return InteractionResult.PASS;
+            if (!(player instanceof ServerPlayer owner) || !(entity instanceof ServerPlayer target)) return InteractionResult.PASS;
+            if (target == owner) return InteractionResult.PASS;
+            HealSword.toggleSelect(owner, target);
+            return InteractionResult.SUCCESS;
+        });
+
         // Any kill by a player gives that player energy, no sword needed.
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (!(source.getEntity() instanceof ServerPlayer player)) return;
@@ -102,6 +117,29 @@ public class SoulbladeMod implements ModInitializer {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) PlayerEnergy.sync(p);
             }
         });
+
+        // /healsword list  -> who the Verdant Mender will heal      /healsword clear -> unselect everyone
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("healsword")
+                        .then(Commands.literal("clear").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            HealList.clear(p);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Nobody is selected now."), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("list").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            StringBuilder names = new StringBuilder();
+                            for (String id : HealList.get(p)) {
+                                try {
+                                    ServerPlayer t = ctx.getSource().getServer().getPlayerList().getPlayer(java.util.UUID.fromString(id));
+                                    if (t != null) names.append(names.length() > 0 ? ", " : "").append(t.getName().getString());
+                                } catch (IllegalArgumentException ignored) { }
+                            }
+                            final String text = names.length() == 0 ? "Nobody online is selected." : "Selected: " + names;
+                            ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+                            return 1;
+                        }))));
 
         // /soulenergy unlimited  -> toggles infinite energy for you (full-power slashes that cost nothing)
         // /soulenergy fill       -> brings you up to 100%
