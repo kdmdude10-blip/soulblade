@@ -34,10 +34,12 @@ MOONLIT MERCY (the healing sword)
   who is within 24 blocks (6 hearts each, 20 energy per player, cooldown 15 s). Sneak + right click the air to
   select yourself. Healing also removes harmful potion effects. A panel in the top right shows your energy,
   the cooldown and who is selected. /healsword list shows who is selected, /healsword clear unselects everyone.
-  Craft it (shapeless): Diamond Sword + 3 Glistering Melon Slice + 2 Emerald + Golden Apple.
+  Crafting table recipes:
+     Moonlit Steel  = Quartz on top and bottom, Glistering Melon Slice in the middle, Iron Ingot on each side
+     Moonlit Handle = Gold Ingot, Blue Wool, Gold Ingot in a row, with a Stick under the wool
+     Moonlit Mercy  = in one column: Moonlit Steel (top), Golden Apple (middle), Moonlit Handle (bottom)
 
 MAKING THE SWORD (the Soul Forge)
-  The three parts are engraved on the stone block the anvil sits on.
   1) Craft the parts at a crafting table:
      Energy Steel  = Netherite Ingot + 2 Amethyst Shard + Glowstone Dust (shapeless)
      Energy Handle = Blaze Rod + Black Wool + Amethyst Shard + Iron Ingot (shapeless)

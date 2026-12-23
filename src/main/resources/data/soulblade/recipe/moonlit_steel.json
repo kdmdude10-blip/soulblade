@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [ " Q ", "IMI", " Q " ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "I": "minecraft:iron_ingot",
+    "M": "minecraft:glistering_melon_slice"
+  },
+  "result": { "id": "soulblade:moonlit_steel", "count": 1 }
+}

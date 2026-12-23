@@ -1,14 +1,11 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "minecraft:crafting_shaped",
   "category": "equipment",
-  "ingredients": [
-    "minecraft:diamond_sword",
-    "minecraft:glistering_melon_slice",
-    "minecraft:glistering_melon_slice",
-    "minecraft:glistering_melon_slice",
-    "minecraft:emerald",
-    "minecraft:emerald",
-    "minecraft:golden_apple"
-  ],
+  "pattern": [ "S", "A", "H" ],
+  "key": {
+    "S": "soulblade:moonlit_steel",
+    "A": "minecraft:golden_apple",
+    "H": "soulblade:moonlit_handle"
+  },
   "result": { "id": "soulblade:verdant_mender", "count": 1 }
 }

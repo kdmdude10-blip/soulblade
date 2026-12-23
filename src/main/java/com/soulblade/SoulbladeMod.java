@@ -37,6 +37,8 @@ public class SoulbladeMod implements ModInitializer {
 
     public static Item SOUL_GREATSWORD;
     public static Item HEAL_SWORD;
+    public static Item MOONLIT_STEEL;
+    public static Item MOONLIT_HANDLE;
     public static Item ENERGY_STEEL;
     public static Item ENERGY_HANDLE;
     public static Block SOUL_ANVIL;
@@ -52,6 +54,8 @@ public class SoulbladeMod implements ModInitializer {
         // Items
         SOUL_GREATSWORD = register("soul_greatsword", SoulGreatsword::new);
         HEAL_SWORD = register("verdant_mender", HealSword::new);
+        MOONLIT_STEEL = register("moonlit_steel", p -> new Item(p.rarity(Rarity.RARE)));
+        MOONLIT_HANDLE = register("moonlit_handle", p -> new Item(p.rarity(Rarity.RARE)));
         ENERGY_STEEL = register("energy_steel", p -> new Item(p.rarity(Rarity.RARE)));
         ENERGY_HANDLE = register("energy_handle", p -> new Item(p.rarity(Rarity.RARE)));
 
@@ -74,6 +78,8 @@ public class SoulbladeMod implements ModInitializer {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> {
             entries.accept(ENERGY_STEEL);
             entries.accept(ENERGY_HANDLE);
+            entries.accept(MOONLIT_STEEL);
+            entries.accept(MOONLIT_HANDLE);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(entries -> entries.accept(SOUL_ANVIL_ITEM));

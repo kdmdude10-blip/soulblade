@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [ "GWG", " S " ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "W": "minecraft:blue_wool",
+    "S": "minecraft:stick"
+  },
+  "result": { "id": "soulblade:moonlit_handle", "count": 1 }
+}
