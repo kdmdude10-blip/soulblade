@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.food.FoodData;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +33,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Moonlit Mercy: a sword that heals the players you have selected.
+ * Seraph's Grace: a sword that heals the players you have selected.
  *  - Right click a player: select / unselect them.
  *  - Right click the air: heal every selected player within range (costs a little energy each).
  *  - Sneak + right click the air: select / unselect yourself.
@@ -42,6 +43,7 @@ public class HealSword extends Item {
     public static final double RANGE = 24.0;          // blocks
     public static final float HEAL_HEARTS = 6.0f;     // hearts restored per use, per player
     public static final int ENERGY_PER_PLAYER = 20;   // energy each healed player costs (free in unlimited mode)
+    public static final int HUNGER_RESTORED = 10;    // food points (10 = 5 drumsticks)
     public static final int COOLDOWN_TICKS = 300;       // 15 seconds
 
     /** Server tick at which each player's cooldown ends (only used to draw the panel). */
@@ -152,6 +154,11 @@ public class HealSword extends Item {
                     t.removeEffect(effect.getEffect());
                 }
             }
+            // fill their hunger back up as well
+            FoodData food = t.getFoodData();
+            int foodLevel = Math.min(20, food.getFoodLevel() + HUNGER_RESTORED);
+            food.setFoodLevel(foodLevel);
+            food.setSaturation(Math.min(foodLevel, food.getSaturationLevel() + 6.0f));
             healed++;
 
             level.sendParticles(ParticleTypes.HEART, t.getX(), t.getY() + 1.4, t.getZ(), 6, 0.4, 0.5, 0.4, 0.0);
@@ -197,7 +204,7 @@ public class HealSword extends Item {
         tip.accept(Component.literal("Right click the air: heal your selected players within "
                 + (int) RANGE + " blocks").withStyle(ChatFormatting.GREEN));
         tip.accept(Component.literal("Sneak + right click the air: select yourself").withStyle(ChatFormatting.GRAY));
-        tip.accept(Component.literal("Also removes harmful potion effects").withStyle(ChatFormatting.AQUA));
+        tip.accept(Component.literal("Also restores hunger and removes harmful potion effects").withStyle(ChatFormatting.AQUA));
         tip.accept(Component.literal("Heals " + (int) HEAL_HEARTS + " hearts, costs " + ENERGY_PER_PLAYER
                 + " energy per player").withStyle(ChatFormatting.GRAY));
     }

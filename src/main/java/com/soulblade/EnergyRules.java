@@ -16,13 +16,12 @@ public final class EnergyRules {
 
     // ---- Passive recovery (percent) ----
     // Normal: +1 every 5 s. Standing still for 5 s: +1 every 1 s. Sleeping in a bed: +1 every 0.25 s.
-    // Passive gain only fills you up to PASSIVE_CAP; kills can push you far past it.
+    // Passive gain has no upper limit.
     public static final int REGEN_INTERVAL_TICKS = 100;
     public static final int REGEN_STILL_INTERVAL_TICKS = 20;
     public static final int REGEN_SLEEP_INTERVAL_TICKS = 5;
     public static final int STILL_TICKS_NEEDED = 100;
     public static final int REGEN_AMOUNT = 1;
-    public static final int PASSIVE_CAP = 100;
 
     // ---- Slash charging (all controlled by how long you hold right click) ----
     public static final int MIN_ENERGY_TO_FIRE = 10;    // need at least this much energy to start charging
@@ -41,6 +40,7 @@ public final class EnergyRules {
     // Tougher blocks don't need a harder hit (BREAK_HEARTS_PER_HARDNESS = 0) but they cost more energy.
     public static final double BREAK_MIN_HEARTS = 8.0;
     public static final double BREAK_HEARTS_PER_HARDNESS = 0.0;
+    public static final float BLOCK_DROP_CHANCE = 0.05f;   // only 5% of blocks the slash breaks drop as items
     public static final double BREAK_BASE_COST = 0.3;
     public static final double BREAK_PER_HARDNESS = 0.1;
 

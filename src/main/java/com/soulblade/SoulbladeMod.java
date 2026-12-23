@@ -97,7 +97,7 @@ public class SoulbladeMod implements ModInitializer {
         // The Soul Forge crafting (floating parts)
         UseBlockCallback.EVENT.register(Altar::onUse);
 
-        // Moonlit Mercy: right click a player with the sword to select / unselect them for healing
+        // Seraph's Grace: right click a player with the sword to select / unselect them for healing
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (!(player.getMainHandItem().getItem() instanceof HealSword)) return InteractionResult.PASS;
@@ -135,7 +135,7 @@ public class SoulbladeMod implements ModInitializer {
             }
         });
 
-        // /healsword list  -> who the Moonlit Mercy will heal      /healsword clear -> unselect everyone
+        // /healsword list  -> who the Seraph's Grace will heal      /healsword clear -> unselect everyone
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("healsword")
                         .then(Commands.literal("clear").executes(ctx -> {

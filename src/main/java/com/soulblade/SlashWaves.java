@@ -31,7 +31,6 @@ public final class SlashWaves {
     private SlashWaves() {}
 
     private static final boolean BREAK_BLOCKS = true;
-    private static final boolean DROP_BLOCKS = true;
     private static final String BLADE_BLOCK = "minecraft:gold_block";
 
     private static long nextId = 0;
@@ -290,7 +289,7 @@ public final class SlashWaves {
 
             double cost = EnergyRules.BREAK_BASE_COST + hardness * EnergyRules.BREAK_PER_HARDNESS;
             if (!free && spent + cost > available) continue;                  // not enough energy for this block
-            if (w.level.destroyBlock(bp, DROP_BLOCKS, owner)) spent += cost;
+            if (w.level.destroyBlock(bp, w.level.getRandom().nextFloat() < EnergyRules.BLOCK_DROP_CHANCE, owner)) spent += cost;
         }
 
         if (!free && spent > 0) {

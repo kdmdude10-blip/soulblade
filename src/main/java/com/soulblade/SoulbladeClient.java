@@ -358,7 +358,7 @@ public class SoulbladeClient implements ClientModInitializer {
 
         // name and energy
         String right = unlimited ? "UNLIMITED" : String.valueOf(energy);
-        g.drawString(mc.font, "Moonlit Mercy", x, y, 0xFF9FD8FF, true);
+        g.drawString(mc.font, "Seraph's Grace", x, y, 0xFF9FD8FF, true);
         g.drawString(mc.font, right, x + barW - mc.font.width(right), y, WHITE, true);
         int by = y + 11;
         g.fill(x - 1, by - 1, x + barW + 1, by + barH + 1, 0xFF000000);

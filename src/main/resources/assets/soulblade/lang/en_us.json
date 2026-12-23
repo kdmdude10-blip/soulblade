@@ -1,11 +1,11 @@
 {
   "item.soulblade.soul_greatsword": "Soulreaver Greatsword",
-  "item.soulblade.energy_steel": "Energy Steel",
-  "item.soulblade.energy_handle": "Energy Handle",
+  "item.soulblade.energy_steel": "Dragonforged Steel",
+  "item.soulblade.energy_handle": "Wyrmhide Grip",
   "block.soulblade.soul_anvil": "Soul Forge",
-  "item.soulblade.verdant_mender": "Moonlit Mercy",
-  "item.soulblade.moonlit_steel": "Moonlit Steel",
-  "item.soulblade.moonlit_handle": "Moonlit Handle",
+  "item.soulblade.verdant_mender": "Seraph's Grace",
+  "item.soulblade.moonlit_steel": "Seraph Steel",
+  "item.soulblade.moonlit_handle": "Seraph Hilt",
   "key.category.soulblade.main": "Soulblade",
   "key.soulblade.draw_slash": "Draw slash shape (hold)",
   "key.soulblade.fast_charge": "Fast charge (hold)"

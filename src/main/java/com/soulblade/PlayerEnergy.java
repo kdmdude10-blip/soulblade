@@ -62,11 +62,11 @@ public record PlayerEnergy(int energy, int kills, boolean unlimited, List<Intege
         set(player, new PlayerEnergy(Math.max(0, e.energy - amount), e.kills, false, e.shape));
     }
 
-    /** Slow passive gain, only up to the passive cap. */
+    /** Slow passive gain, with no upper limit. */
     public static void regen(ServerPlayer player) {
         PlayerEnergy e = get(player);
-        if (e.unlimited || e.energy >= EnergyRules.PASSIVE_CAP) return;
-        set(player, new PlayerEnergy(Math.min(EnergyRules.PASSIVE_CAP, e.energy + EnergyRules.REGEN_AMOUNT), e.kills, false, e.shape));
+        if (e.unlimited) return;
+        set(player, new PlayerEnergy(e.energy + EnergyRules.REGEN_AMOUNT, e.kills, false, e.shape));
     }
 
     public static void setUnlimited(ServerPlayer player, boolean on) {

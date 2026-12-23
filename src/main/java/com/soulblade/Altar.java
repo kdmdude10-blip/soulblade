@@ -22,28 +22,35 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Soul Forge (a big anvil block).
- * Right-click it with each part: Nether Star, Energy Steel, Energy Handle.
- * Each part floats above the block. When all three are there, the sword is forged into your inventory.
- * Sneak + right-click with an empty hand takes the parts back.
- *
- * The floating parts are vanilla item_display entities, so they survive restarts on their own.
+ * The Soul Forge (a big anvil block). It makes both swords:
+ *   Soulreaver Greatsword = Nether Star + Dragonforged Steel + Wyrmhide Grip
+ *   Seraph's Grace        = Golden Apple + Seraph Steel + Seraph Hilt
+ * Right click it with each part; they float above it. With all three there the sword goes into your inventory.
+ * Sneak + right click with an empty hand takes the parts back.
  */
 public final class Altar {
     private Altar() {}
 
-    private enum Part {
-        CORE("sb_core",     () -> Items.NETHER_STAR,           0.66, 1.62, 0.50, "Nether Star"),
-        STEEL("sb_steel",   () -> SoulbladeMod.ENERGY_STEEL,   0.66, 1.40, 0.20, "Energy Steel"),
-        HANDLE("sb_handle", () -> SoulbladeMod.ENERGY_HANDLE,  0.66, 1.40, 0.80, "Energy Handle");
+    private static final int REAVER = 0, GRACE = 1;
+    private static final String[] SWORD_NAMES = {"Soulreaver Greatsword", "Seraph's Grace"};
 
+    private enum Part {
+        STAR(REAVER, "sb_core",     () -> Items.NETHER_STAR,           0.66, 1.62, 0.50, "Nether Star"),
+        STEEL(REAVER, "sb_steel",   () -> SoulbladeMod.ENERGY_STEEL,   0.66, 1.40, 0.20, "Dragonforged Steel"),
+        GRIP(REAVER, "sb_handle",   () -> SoulbladeMod.ENERGY_HANDLE,  0.66, 1.40, 0.80, "Wyrmhide Grip"),
+        APPLE(GRACE, "sb_apple",    () -> Items.GOLDEN_APPLE,          0.66, 1.62, 0.50, "Golden Apple"),
+        SSTEEL(GRACE, "sb_ssteel",  () -> SoulbladeMod.MOONLIT_STEEL,  0.66, 1.40, 0.20, "Seraph Steel"),
+        SHILT(GRACE, "sb_shilt",    () -> SoulbladeMod.MOONLIT_HANDLE, 0.66, 1.40, 0.80, "Seraph Hilt");
+
+        final int sword;
         final String tag;
         final Supplier<Item> item;
         final double dx, dy, dz;
         final String label;
 
-        Part(String tag, Supplier<Item> item, double dx, double dy, double dz, String label) {
-            this.tag = tag; this.item = item; this.dx = dx; this.dy = dy; this.dz = dz; this.label = label;
+        Part(int sword, String tag, Supplier<Item> item, double dx, double dy, double dz, String label) {
+            this.sword = sword; this.tag = tag; this.item = item;
+            this.dx = dx; this.dy = dy; this.dz = dz; this.label = label;
         }
 
         static Part of(ItemStack s) {
@@ -54,14 +61,17 @@ public final class Altar {
     }
 
     public static InteractionResult onUse(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
-        if (level.isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         BlockPos pos = hit.getBlockPos();
         if (!level.getBlockState(pos).is(SoulbladeMod.SOUL_ANVIL)) return InteractionResult.PASS;
 
+        ItemStack held = player.getMainHandItem();
+        Part part = Part.of(held);
+        // on the client, claim the click for forge parts so a golden apple isn't eaten instead
+        if (level.isClientSide()) return part != null ? InteractionResult.SUCCESS : InteractionResult.PASS;
+
         ServerLevel sl = (ServerLevel) level;
         ServerPlayer sp = (ServerPlayer) player;
-        ItemStack held = sp.getMainHandItem();
-        Part part = Part.of(held);
 
         if (part == null) {
             if (held.isEmpty() && sp.isShiftKeyDown()) {
@@ -71,8 +81,16 @@ public final class Altar {
             return InteractionResult.PASS;
         }
 
+        for (Part p : Part.values()) {
+            if (p.sword != part.sword && has(sl, pos, p)) {
+                sp.displayClientMessage(Component.literal("The forge holds parts for " + SWORD_NAMES[p.sword]
+                        + ". Sneak + right click with an empty hand to take them back."), true);
+                return InteractionResult.SUCCESS;
+            }
+        }
+
         if (has(sl, pos, part)) {
-            sp.displayClientMessage(Component.literal(part.label + " is already on the altar."), true);
+            sp.displayClientMessage(Component.literal(part.label + " is already on the forge."), true);
             return InteractionResult.SUCCESS;
         }
 
@@ -83,27 +101,26 @@ public final class Altar {
                 8, 0.15, 0.15, 0.15, 0.02);
 
         int placed = 0;
-        for (Part p : Part.values()) if (has(sl, pos, p)) placed++;
+        for (Part p : Part.values()) if (p.sword == part.sword && has(sl, pos, p)) placed++;
 
-        if (placed == Part.values().length) {
-            forge(sl, sp, pos);
+        if (placed == 3) {
+            forge(sl, sp, pos, part.sword);
         } else {
-            sp.displayClientMessage(Component.literal("Soul Altar: " + placed + " / " + Part.values().length
-                    + " parts placed"), true);
+            sp.displayClientMessage(Component.literal(SWORD_NAMES[part.sword] + ": " + placed + " / 3 parts placed"), true);
         }
         return InteractionResult.SUCCESS;
     }
 
-    private static void forge(ServerLevel sl, ServerPlayer sp, BlockPos pos) {
+    private static void forge(ServerLevel sl, ServerPlayer sp, BlockPos pos, int which) {
         run(sl, center(pos), "kill " + selector(pos, null));
 
-        ItemStack sword = new ItemStack(SoulbladeMod.SOUL_GREATSWORD);
+        ItemStack sword = new ItemStack(which == REAVER ? SoulbladeMod.SOUL_GREATSWORD : SoulbladeMod.HEAL_SWORD);
         if (!sp.getInventory().add(sword)) sp.drop(sword, false);
 
         sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0f, 1.4f);
         sl.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5,
                 60, 0.4, 0.5, 0.4, 0.12);
-        sp.displayClientMessage(Component.literal("The Soulreaver Greatsword is forged!"), true);
+        sp.displayClientMessage(Component.literal(SWORD_NAMES[which] + " is forged!"), true);
     }
 
     private static void refund(ServerLevel sl, ServerPlayer sp, BlockPos pos) {
@@ -116,7 +133,7 @@ public final class Altar {
                 given++;
             }
         }
-        sp.displayClientMessage(Component.literal(given > 0 ? "Took the parts back." : "Nothing on the altar."), true);
+        sp.displayClientMessage(Component.literal(given > 0 ? "Took the parts back." : "Nothing on the forge."), true);
     }
 
     // ---------- helpers (commands keep this independent of internal entity APIs) ----------

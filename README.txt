@@ -2,7 +2,7 @@ Soulblade - Fabric, Minecraft 1.21.11
 
 ENERGY (percent, no upper limit)
   Kills: farm animals +2, hostile mobs +4, hoglins/piglins +3, endermen +5.
-  Passive recovery (only up to 100%): +1 every 5 s normally, +1 every 1 s after standing still for 5 s,
+  Passive recovery (no limit): +1 every 5 s normally, +1 every 1 s after standing still for 5 s,
   and +1 every 0.25 s while sleeping in a bed.
   The energy panel is in the top right and only shows while you hold the sword. The white tick marks the 10 energy you need to start charging.
   /soulenergy unlimited    toggles infinite energy for you
@@ -23,28 +23,28 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   FAST CHARGE: hold mouse button 4 (the side button) while charging and the hold time runs twice as fast.
   You can rebind it under Controls -> Soulblade.
   BREAKING BLOCKS: once the slash hits for 8 hearts (a 2 second hold) it breaks the blocks it passes through.
-  Weaker slashes break nothing. Every block it breaks takes a little energy (about 0.4 for dirt or stone, more for tough
+  Weaker slashes break nothing. Only 5% of the broken blocks drop as items. Every block it breaks takes a little energy (about 0.4 for dirt or stone, more for tough
   blocks like obsidian). When you run out of energy it keeps flying and hurting things but stops breaking blocks.
   Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
   The slash is a solid blade in the shape you drew: a gold shell that glows brighter toward the front
   with a white-hot core, thickest in the middle and thin at the tips. Your drawing is smoothed into a clean curve.
 
-MOONLIT MERCY (the healing sword)
+SERAPH'S GRACE (the healing sword)
   Right click a player with it to select / unselect them. Right click the air to heal everyone you have selected
   who is within 24 blocks (6 hearts each, 20 energy per player, cooldown 15 s). Sneak + right click the air to
-  select yourself. Healing also removes harmful potion effects. A panel in the top right shows your energy,
+  select yourself. Healing also restores hunger and removes harmful potion effects. A panel in the top right shows your energy,
   the cooldown and who is selected. /healsword list shows who is selected, /healsword clear unselects everyone.
-  Crafting table recipes:
-     Moonlit Steel  = Quartz on top and bottom, Glistering Melon Slice in the middle, Iron Ingot on each side
-     Moonlit Handle = Gold Ingot, Blue Wool, Gold Ingot in a row, with a Stick under the wool
-     Moonlit Mercy  = in one column: Moonlit Steel (top), Golden Apple (middle), Moonlit Handle (bottom)
+  Parts are made at a crafting table:
+     Seraph Steel = Quartz on top and bottom, Glistering Melon Slice in the middle, Iron Ingot on each side
+     Seraph Hilt  = Gold Ingot, Blue Wool, Gold Ingot in a row, with a Stick under the wool
+  The sword itself is made ONLY on the Soul Forge: Golden Apple + Seraph Steel + Seraph Hilt.
 
 MAKING THE SWORD (the Soul Forge)
   1) Craft the parts at a crafting table:
-     Energy Steel  = Netherite Ingot + 2 Amethyst Shard + Glowstone Dust (shapeless)
-     Energy Handle = Blaze Rod + Black Wool + Amethyst Shard + Iron Ingot (shapeless)
+     Dragonforged Steel  = Netherite Ingot + 2 Amethyst Shard + Glowstone Dust (shapeless)
+     Wyrmhide Grip = Blaze Rod + Black Wool + Amethyst Shard + Iron Ingot (shapeless)
   2) Craft the Soul Forge: Anvil in the middle, 3 Netherite Ingots on top, 3 Obsidian on the bottom.
-  3) Place it and right click it with a Nether Star, Energy Steel and Energy Handle (one at a time).
+  3) Place it and right click it with a Nether Star, Dragonforged Steel and Wyrmhide Grip (one at a time).
      Each part floats above it. When all three are there, the sword is forged into your inventory.
      Sneak + right click with an empty hand to take the parts back.
 
