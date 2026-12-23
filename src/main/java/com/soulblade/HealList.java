@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-/** The players you have selected for the Verdant Mender to heal. Saved with you, kept after death. */
+/** The players you have selected for the Moonlit Mercy to heal. Saved with you, kept after death. */
 public final class HealList {
     private HealList() {}
 

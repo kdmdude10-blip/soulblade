@@ -33,6 +33,9 @@ public class SoulbladeClient implements ClientModInitializer {
     private static volatile int chargeTicks = 0;
     private static volatile List<Integer> shape = List.of();
 
+    private static volatile List<String> healRows = List.of();
+    private static volatile int healTotal = 0, healCooldown = 0;
+
     private static KeyMapping drawKey;
     private static KeyMapping fastKey;
     private static boolean lastFast = false;
@@ -50,6 +53,11 @@ public class SoulbladeClient implements ClientModInitializer {
             shape = payload.shape();
             known = true;
         });
+        ClientPlayNetworking.registerGlobalReceiver(HealSyncPayload.TYPE, (payload, context) -> {
+            healRows = payload.rows();
+            healTotal = payload.total();
+            healCooldown = payload.cooldown();
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { known = false; drawing = false; lastFast = false; });
 
         KeyMapping.Category category = KeyMapping.Category.register(
@@ -62,6 +70,7 @@ public class SoulbladeClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (drawKey.consumeClick()) { /* we use isDown() below */ }
+            if (healCooldown > 0) healCooldown--;
             while (fastKey.consumeClick()) { /* we use isDown() below */ }
 
             // tell the server when the fast-charge key goes down or up
@@ -264,6 +273,9 @@ public class SoulbladeClient implements ClientModInitializer {
     private static void renderHud(GuiGraphics g, DeltaTracker tickCounter) {
         Minecraft mc = Minecraft.getInstance();
         if (!known || mc.player == null || mc.options.hideGui) return;
+        boolean mainHeal = mc.player.getMainHandItem().getItem() instanceof HealSword;
+        boolean offHeal = mc.player.getOffhandItem().getItem() instanceof HealSword;
+        if (mainHeal || (offHeal && !holdingSword(mc))) { renderHealPanel(g, mc); return; }
         if (!holdingSword(mc)) return;                      // the panel only shows while you hold the sword
         if (drawing) renderDrawOverlay(g, mc);
 
@@ -325,5 +337,66 @@ public class SoulbladeClient implements ClientModInitializer {
         g.drawString(mc.font, "Slash shape", x, rowBottom + 2, 0xFFB5BCCB, true);
         g.drawString(mc.font, "[hold G]", x, rowBottom + 12, 0xFF7E8798, true);
         shapePreview(g, shape, x + barW - 40, rowBottom + 1, 36, 20, 0xFFFFD34D);
+    }
+
+    // ------------------------------------------------------------------ healing sword panel
+
+    private static void renderHealPanel(GuiGraphics g, Minecraft mc) {
+        final int barW = 130, barH = 9;
+        int x = mc.getWindow().getGuiScaledWidth() - barW - 10;
+        int y = 8;
+
+        List<String> rows = healRows;
+        int shown = Math.min(6, rows.size());
+        int extra = Math.max(0, healTotal - shown);          // not listed (offline or too many to show)
+        int listLines = shown == 0 ? 1 : shown;
+        int bottom = y + 56 + listLines * 10 + (extra > 0 && shown > 0 ? 10 : 0) + 3;
+
+        // panel
+        g.fill(x - 5, y - 4, x + barW + 5, bottom, 0xB0080A10);
+        g.fill(x - 5, y - 4, x + barW + 5, y - 3, CYAN);
+
+        // name and energy
+        String right = unlimited ? "UNLIMITED" : String.valueOf(energy);
+        g.drawString(mc.font, "Moonlit Mercy", x, y, 0xFF9FD8FF, true);
+        g.drawString(mc.font, right, x + barW - mc.font.width(right), y, WHITE, true);
+        int by = y + 11;
+        g.fill(x - 1, by - 1, x + barW + 1, by + barH + 1, 0xFF000000);
+        g.fill(x, by, x + barW, by + barH, 0xFF161A24);
+        int filled = unlimited ? barW : Math.min(barW, barW * Math.min(energy, 100) / 100);
+        if (filled > 0) {
+            g.fill(x, by, x + filled, by + barH, CYAN);
+            g.fill(x, by, x + filled, by + 3, CYAN_HI);
+        }
+
+        // cooldown
+        int cy = by + barH + 4;
+        boolean ready = healCooldown <= 0;
+        String cd = ready ? "Ready" : "Cooldown " + ((healCooldown + 19) / 20) + "s";
+        g.drawString(mc.font, cd, x, cy, ready ? 0xFF7CFF9B : 0xFFFFB0A0, true);
+        int done = ready ? barW : barW - barW * Math.min(healCooldown, HealSword.COOLDOWN_TICKS) / HealSword.COOLDOWN_TICKS;
+        g.fill(x, cy + 10, x + barW, cy + 13, 0xFF161A24);
+        g.fill(x, cy + 10, x + done, cy + 13, ready ? 0xFF4CD97B : 0xFFD9705A);
+
+        // who will be healed: name on the left, their hearts on the right (grey = too far away)
+        int ly = cy + 17;
+        g.drawString(mc.font, "Selected " + healTotal + "  (" + HealSword.ENERGY_PER_PLAYER + " each)", x, ly, 0xFFB5BCCB, true);
+        ly += 11;
+        if (shown == 0) {
+            g.drawString(mc.font, healTotal == 0 ? "Right click a player" : "Selected players offline", x, ly, 0xFF7E8798, true);
+            return;
+        }
+        for (int i = 0; i < shown; i++) {
+            String[] part = rows.get(i).split(";", 3);
+            if (part.length < 3) continue;
+            boolean near = part[0].equals("1");
+            String hp = near ? part[1] + " hearts" : "too far";
+            int color = near ? 0xFF7CFF9B : 0xFF7E8798;
+            String name = part[2].length() > 12 ? part[2].substring(0, 12) : part[2];
+            g.drawString(mc.font, name, x, ly, color, true);
+            g.drawString(mc.font, hp, x + barW - mc.font.width(hp), ly, color, true);
+            ly += 10;
+        }
+        if (extra > 0) g.drawString(mc.font, "+" + extra + " more", x, ly, 0xFF7E8798, true);
     }
 }

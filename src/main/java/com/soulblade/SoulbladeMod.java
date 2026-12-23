@@ -80,6 +80,7 @@ public class SoulbladeMod implements ModInitializer {
 
         // Networking: sends your energy to your screen for the HUD bar
         PayloadTypeRegistry.playS2C().register(EnergySyncPayload.TYPE, EnergySyncPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HealSyncPayload.TYPE, HealSyncPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SetShapePayload.TYPE, SetShapePayload.CODEC);
         PayloadTypeRegistry.playC2S().register(FastChargePayload.TYPE, FastChargePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(FastChargePayload.TYPE,
@@ -90,7 +91,7 @@ public class SoulbladeMod implements ModInitializer {
         // The Soul Forge crafting (floating parts)
         UseBlockCallback.EVENT.register(Altar::onUse);
 
-        // Verdant Mender: right click a player with the sword to select / unselect them for healing
+        // Moonlit Mercy: right click a player with the sword to select / unselect them for healing
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (!(player.getMainHandItem().getItem() instanceof HealSword)) return InteractionResult.PASS;
@@ -107,18 +108,28 @@ public class SoulbladeMod implements ModInitializer {
             if (gain > 0) PlayerEnergy.addKill(player, gain);
         });
 
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> SlashWaves.clear());
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            SlashWaves.clear();
+            HealSword.clearCooldowns();
+        });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             SlashWaves.tick(server);
             SwordCharge.tick(server);
             Recovery.tick(server);
+            if (server.getTickCount() % 10 == 0) {
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                    if (p.getMainHandItem().getItem() instanceof HealSword || p.getOffhandItem().getItem() instanceof HealSword) {
+                        HealSword.sync(p);
+                    }
+                }
+            }
             if (server.getTickCount() % 20 == 0) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) PlayerEnergy.sync(p);
             }
         });
 
-        // /healsword list  -> who the Verdant Mender will heal      /healsword clear -> unselect everyone
+        // /healsword list  -> who the Moonlit Mercy will heal      /healsword clear -> unselect everyone
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("healsword")
                         .then(Commands.literal("clear").executes(ctx -> {

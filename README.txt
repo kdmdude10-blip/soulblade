@@ -29,10 +29,11 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   The slash is a solid blade in the shape you drew: a gold shell that glows brighter toward the front
   with a white-hot core, thickest in the middle and thin at the tips. Your drawing is smoothed into a clean curve.
 
-VERDANT MENDER (the healing sword)
+MOONLIT MERCY (the healing sword)
   Right click a player with it to select / unselect them. Right click the air to heal everyone you have selected
   who is within 24 blocks (6 hearts each, 20 energy per player, cooldown 15 s). Sneak + right click the air to
-  select yourself. /healsword list shows who is selected, /healsword clear unselects everyone.
+  select yourself. Healing also removes harmful potion effects. A panel in the top right shows your energy,
+  the cooldown and who is selected. /healsword list shows who is selected, /healsword clear unselects everyone.
   Craft it (shapeless): Diamond Sword + 3 Glistering Melon Slice + 2 Emerald + Golden Apple.
 
 MAKING THE SWORD (the Soul Forge)

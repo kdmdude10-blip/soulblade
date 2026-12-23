@@ -2,10 +2,14 @@ package com.soulblade;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -15,6 +19,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +32,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Verdant Mender: a sword that heals the players you have selected.
+ * Moonlit Mercy: a sword that heals the players you have selected.
  *  - Right click a player: select / unselect them.
  *  - Right click the air: heal every selected player within range (costs a little energy each).
  *  - Sneak + right click the air: select / unselect yourself.
@@ -37,6 +43,32 @@ public class HealSword extends Item {
     public static final float HEAL_HEARTS = 6.0f;     // hearts restored per use, per player
     public static final int ENERGY_PER_PLAYER = 20;   // energy each healed player costs (free in unlimited mode)
     public static final int COOLDOWN_TICKS = 300;       // 15 seconds
+
+    /** Server tick at which each player's cooldown ends (only used to draw the panel). */
+    private static final Map<UUID, Integer> READY_AT = new HashMap<>();
+
+    public static void clearCooldowns() { READY_AT.clear(); }
+
+    /** Sends the panel information to the player's screen. */
+    public static void sync(ServerPlayer sp) {
+        if (!ServerPlayNetworking.canSend(sp, HealSyncPayload.TYPE)) return;
+        List<String> ids = HealList.get(sp);
+        List<String> rows = new ArrayList<>();
+        for (String id : ids) {
+            ServerPlayer t;
+            try {
+                t = sp.level().getServer().getPlayerList().getPlayer(UUID.fromString(id));
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            if (t == null) continue;                          // offline
+            boolean near = t.isAlive() && t.level() == sp.level() && t.distanceToSqr(sp) <= RANGE * RANGE;
+            String name = t == sp ? "You" : t.getName().getString();
+            rows.add((near ? "1" : "0") + ";" + String.format(Locale.ROOT, "%.1f", t.getHealth() / 2.0f) + ";" + name);
+        }
+        int left = Math.max(0, READY_AT.getOrDefault(sp.getUUID(), 0) - sp.level().getServer().getTickCount());
+        ServerPlayNetworking.send(sp, new HealSyncPayload(rows, left, ids.size()));
+    }
 
     public HealSword(Item.Properties props) {
         super(props.sword(ToolMaterial.DIAMOND, 3.0f, -2.4f).rarity(Rarity.RARE));
@@ -59,6 +91,7 @@ public class HealSword extends Item {
     /** Selects or unselects a player. Used when you right click them (or yourself, when sneaking). */
     public static void toggleSelect(ServerPlayer owner, ServerPlayer target) {
         boolean selected = HealList.toggle(owner, target.getUUID());
+        sync(owner);
         int total = HealList.get(owner).size();
         String who = target == owner ? "yourself" : target.getName().getString();
         if (selected) {
@@ -113,6 +146,12 @@ public class HealSword extends Item {
                 energy -= ENERGY_PER_PLAYER;
             }
             t.heal(HEAL_HEARTS * 2.0f);                       // 1 heart = 2 health
+            // wash away every harmful potion effect (poison, wither, slowness, weakness, blindness, ...)
+            for (MobEffectInstance effect : new ArrayList<>(t.getActiveEffects())) {
+                if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
+                    t.removeEffect(effect.getEffect());
+                }
+            }
             healed++;
 
             level.sendParticles(ParticleTypes.HEART, t.getX(), t.getY() + 1.4, t.getZ(), 6, 0.4, 0.5, 0.4, 0.0);
@@ -132,6 +171,8 @@ public class HealSword extends Item {
         }
         if (!pe.unlimited()) PlayerEnergy.spend(sp, healed * ENERGY_PER_PLAYER);
         sp.getCooldowns().addCooldown(stack, COOLDOWN_TICKS);
+        READY_AT.put(sp.getUUID(), sp.level().getServer().getTickCount() + COOLDOWN_TICKS);
+        sync(sp);
         sp.displayClientMessage(Component.literal("Healed " + healed + (healed == 1 ? " player" : " players"))
                 .withStyle(ChatFormatting.GREEN), true);
     }
@@ -156,6 +197,7 @@ public class HealSword extends Item {
         tip.accept(Component.literal("Right click the air: heal your selected players within "
                 + (int) RANGE + " blocks").withStyle(ChatFormatting.GREEN));
         tip.accept(Component.literal("Sneak + right click the air: select yourself").withStyle(ChatFormatting.GRAY));
+        tip.accept(Component.literal("Also removes harmful potion effects").withStyle(ChatFormatting.AQUA));
         tip.accept(Component.literal("Heals " + (int) HEAL_HEARTS + " hearts, costs " + ENERGY_PER_PLAYER
                 + " energy per player").withStyle(ChatFormatting.GRAY));
     }
