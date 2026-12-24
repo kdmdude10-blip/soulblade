@@ -34,6 +34,8 @@ public final class SlashWaves {
     private static final String BLADE_BLOCK = "minecraft:gold_block";
 
     private static long nextId = 0;
+    /** Energy each player still owes for broken blocks (less than 1), carried over between slashes. */
+    private static final java.util.Map<UUID, Double> OWED = new java.util.HashMap<>();
 
     private static final class Wave {
         long id;
@@ -47,7 +49,6 @@ public final class SlashWaves {
         float damage;
         double[] sx, sy, sf;          // the drawn shape in blocks: right, up, and forward offset
         double[] dx, dy, df;          // the same shape, filled in with extra points for breaking blocks
-        double breakDebt;
         final Set<UUID> hit = new HashSet<>();
     }
 
@@ -289,7 +290,7 @@ public final class SlashWaves {
     private static void breakBlocks(Wave w, ServerPlayer owner) {
         PlayerEnergy pe = PlayerEnergy.get(owner);
         boolean free = pe.unlimited();
-        double available = free ? Double.MAX_VALUE : pe.energy() - w.breakDebt;
+        double available = free ? Double.MAX_VALUE : pe.energy() - OWED.getOrDefault(w.owner, 0.0);
         double spent = 0;
         double hearts = w.damage / 2.0;                                       // how hard this slash hits
         if (hearts < EnergyRules.BREAK_MIN_HEARTS) return;
@@ -311,7 +312,7 @@ public final class SlashWaves {
                         if (state.is(SoulbladeMod.SOUL_ANVIL)) continue;              // never break the forge
                         if (hearts < EnergyRules.BREAK_MIN_HEARTS + hardness * EnergyRules.BREAK_HEARTS_PER_HARDNESS) continue;
 
-                        double cost = EnergyRules.BREAK_BASE_COST + hardness * EnergyRules.BREAK_PER_HARDNESS;
+                        double cost = hardness >= EnergyRules.TOUGH_HARDNESS ? EnergyRules.BREAK_COST_TOUGH : EnergyRules.BREAK_COST;
                         if (!free && spent + cost > available) continue;              // not enough energy for this block
 
                         // only 5% drop; the rest vanish quietly, which also keeps big cuts from lagging
@@ -325,12 +326,10 @@ public final class SlashWaves {
         }
 
         if (!free && spent > 0) {
-            w.breakDebt += spent;
-            int whole = (int) w.breakDebt;
-            if (whole > 0) {
-                PlayerEnergy.spend(owner, whole);
-                w.breakDebt -= whole;
-            }
+            double owed = OWED.getOrDefault(w.owner, 0.0) + spent;
+            int whole = (int) (owed + 1.0E-9);
+            if (whole > 0) PlayerEnergy.spend(owner, whole);
+            OWED.put(w.owner, Math.max(0.0, owed - whole));
         }
     }
 
