@@ -34,15 +34,15 @@ public final class EnergyRules {
     public static final int FAST_CHARGE_MULTIPLIER = 2;   // holding the fast-charge key (default: mouse button 4) charges this much faster
 
     // ---- Breaking blocks costs energy, paid as the slash flies. Tougher blocks cost more. ----
-    // cost per block = BREAK_BASE_COST + hardness * BREAK_PER_HARDNESS  (dirt ~0.4, stone ~0.45, obsidian ~5)
+    // cost per block = BREAK_BASE_COST + hardness * BREAK_PER_HARDNESS  (dirt ~0.07, stone ~0.09, obsidian ~1)
     // When you run out of energy the slash keeps flying and hurting things, but stops breaking blocks.
     // A slash breaks blocks once it hits for BREAK_MIN_HEARTS hearts (that's a 2 second hold). Weaker slashes break nothing.
     // Tougher blocks don't need a harder hit (BREAK_HEARTS_PER_HARDNESS = 0) but they cost more energy.
     public static final double BREAK_MIN_HEARTS = 8.0;
     public static final double BREAK_HEARTS_PER_HARDNESS = 0.0;
     public static final float BLOCK_DROP_CHANCE = 0.05f;   // only 5% of blocks the slash breaks drop as items
-    public static final double BREAK_BASE_COST = 0.3;
-    public static final double BREAK_PER_HARDNESS = 0.1;
+    public static final double BREAK_BASE_COST = 0.06;
+    public static final double BREAK_PER_HARDNESS = 0.02;
 
     public static int stepsFor(int heldTicks) { return heldTicks / STEP_TICKS; }
 

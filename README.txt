@@ -23,7 +23,7 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   FAST CHARGE: hold mouse button 4 (the side button) while charging and the hold time runs twice as fast.
   You can rebind it under Controls -> Soulblade.
   BREAKING BLOCKS: once the slash hits for 8 hearts (a 2 second hold) it breaks the blocks it passes through.
-  Weaker slashes break nothing. Only 5% of the broken blocks drop as items. Every block it breaks takes a little energy (about 0.4 for dirt or stone, more for tough
+  Weaker slashes break nothing. Only 5% of the broken blocks drop as items. Every block it breaks takes a little energy (about 0.1 for dirt or stone, about 1 for obsidian, more for tough
   blocks like obsidian). When you run out of energy it keeps flying and hurting things but stops breaking blocks.
   Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
   The slash is a solid blade in the shape you drew: a gold shell that glows brighter toward the front
