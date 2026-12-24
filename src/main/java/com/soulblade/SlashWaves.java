@@ -42,6 +42,8 @@ public final class SlashWaves {
         UUID owner;
         Vec3 front, dir, right, up;
         double traveled, range, speed, extent;
+        double size;                  // how big the drawn shape really is (half width/height in blocks)
+        final Set<Long> checked = new HashSet<>();   // blocks already looked at
         float damage;
         double[] sx, sy, sf;          // the drawn shape in blocks: right, up, and forward offset
         double[] dx, dy, df;          // the same shape, filled in with extra points for breaking blocks
@@ -69,6 +71,14 @@ public final class SlashWaves {
         w.front = player.getEyePosition().add(w.dir.scale(1.5)).add(0, -0.3, 0);
 
         buildShape(w, shape, radius * 1.15);
+        if (BREAK_BLOCKS) {                        // also catch blocks right in front of you
+            Vec3 start = w.front;
+            for (double back = 1.0; back >= 0; back -= 0.5) {
+                w.front = start.subtract(w.dir.scale(back));
+                breakBlocks(w, player);
+            }
+            w.front = start;
+        }
         spawnBlade(w);
         ACTIVE.add(w);
 
@@ -98,9 +108,12 @@ public final class SlashWaves {
             double r = Math.min(1.5, Math.hypot(w.sx[i], w.sy[i]) / half);
             w.sf[i] = -0.35 * half * r * r;                    // tips trail behind the middle
         }
+        double size = 0.3;
+        for (int i = 0; i < n; i++) size = Math.max(size, Math.max(Math.abs(w.sx[i]), Math.abs(w.sy[i])));
+        w.size = size;
         double len = 0;
         for (int i = 1; i < n; i++) len += Math.hypot(w.sx[i] - w.sx[i - 1], w.sy[i] - w.sy[i - 1]);
-        double spacing = Math.max(0.4, len / 55.0);
+        double spacing = Math.max(0.3, len / 250.0);
         List<double[]> dense = new ArrayList<>();
         for (int i = 0; i < n - 1; i++) {
             double seg = Math.hypot(w.sx[i + 1] - w.sx[i], w.sy[i + 1] - w.sy[i]);
@@ -155,26 +168,32 @@ public final class SlashWaves {
         CommandSourceStack src = Cmd.source(w.level, w.front);
         String tag = "sbw" + w.id;
         int n = w.sx.length;
-        int stride = n > 40 ? 2 : 1;                       // long drawings use fewer, longer pieces
-        double f = Math.max(0.8, Math.min(2.0, w.extent / 4.0));
+        double f = Math.max(0.12, Math.min(2.0, w.size / 4.0));   // small drawings get a thin blade
 
-        List<Integer> idx = new ArrayList<>();
-        for (int i = 0; i < n - 1; i += stride) idx.add(i);
+        // pick points along the drawing so there are never more than about 28 pieces (keeps it smooth, not laggy)
+        double total = 0;
+        for (int i = 1; i < n; i++) total += rel(w, i).distanceTo(rel(w, i - 1));
+        double minSeg = Math.max(0.08, total / 28.0);
+        List<Vec3> pts = new ArrayList<>();
+        pts.add(rel(w, 0));
+        double acc = 0;
+        for (int i = 1; i < n; i++) {
+            acc += rel(w, i).distanceTo(rel(w, i - 1));
+            if (acc >= minSeg || i == n - 1) { pts.add(rel(w, i)); acc = 0; }
+        }
 
-        for (int k = 0; k < idx.size(); k++) {
-            int i0 = idx.get(k);
-            int i1 = Math.min(n - 1, i0 + stride);
-            Vec3 a = rel(w, i0), b = rel(w, i1);
+        for (int k = 0; k < pts.size() - 1; k++) {
+            Vec3 a = pts.get(k), b = pts.get(k + 1);
             Vec3 seg = b.subtract(a);
             double len = seg.length();
-            if (len < 0.05) continue;
+            if (len < 0.02) continue;
             Vec3 s = seg.scale(1.0 / len);
             Vec3 nrm = w.dir.cross(s);
             if (nrm.lengthSqr() < 1.0E-6) continue;
             nrm = nrm.normalize();
             Vec3 d = s.cross(nrm).normalize();
 
-            double bell = Math.sin(Math.PI * (k + 0.5) / idx.size());
+            double bell = Math.sin(Math.PI * (k + 0.5) / (pts.size() - 1));
             double thick = (0.20 + 0.55 * bell) * f;        // how thick the band is
             double depth = (0.6 + 1.0 * bell) * f;          // how far it trails back
             double length = len + thick * 0.6;              // a little overlap so there are no gaps
@@ -235,7 +254,7 @@ public final class SlashWaves {
             ServerPlayer owner = server.getPlayerList().getPlayer(w.owner);
             if (owner == null || owner.level() != w.level) { removeBlade(w); it.remove(); continue; }
 
-            int sub = (int) Math.ceil(w.speed);               // steps of at most one block so nothing is skipped
+            int sub = (int) Math.ceil(w.speed / 0.5);         // half-block steps so nothing is skipped
             double stepLen = w.speed / sub;
             for (int i = 0; i < sub; i++) {
                 w.front = w.front.add(w.dir.scale(stepLen));
@@ -260,7 +279,8 @@ public final class SlashWaves {
     }
 
     private static void sparkle(Wave w) {
-        for (int i = 0; i < w.dx.length; i += 4) {
+        int every = Math.max(4, w.dx.length / 16);
+        for (int i = 0; i < w.dx.length; i += every) {
             Vec3 p = point(w, w.dx[i], w.dy[i], w.df[i]);
             w.level.sendParticles(ParticleTypes.WAX_ON, p.x, p.y, p.z, 1, 0.12, 0.12, 0.12, 0.0);
         }
@@ -270,26 +290,38 @@ public final class SlashWaves {
         PlayerEnergy pe = PlayerEnergy.get(owner);
         boolean free = pe.unlimited();
         double available = free ? Double.MAX_VALUE : pe.energy() - w.breakDebt;
-        Set<Long> seen = new HashSet<>();
         double spent = 0;
         double hearts = w.damage / 2.0;                                       // how hard this slash hits
+        if (hearts < EnergyRules.BREAK_MIN_HEARTS) return;
+        // the blade has some thickness: break every block that any part of it touches
+        double h = Math.max(0.3, Math.min(0.65, 0.2 * w.size));
 
         for (int i = 0; i < w.dx.length; i++) {
-            BlockPos bp = BlockPos.containing(point(w, w.dx[i], w.dy[i], w.df[i]));
-            if (!seen.add(bp.asLong())) continue;
-            BlockState state = w.level.getBlockState(bp);
-            if (state.isAir()) continue;
-            if (!state.getFluidState().isEmpty()) continue;                  // the slash flies through water and lava
-            float hardness = state.getDestroySpeed(w.level, bp);
-            if (hardness < 0) continue;                                       // bedrock and other unbreakable blocks
-            if (state.is(SoulbladeMod.SOUL_ANVIL)) continue;                  // never break the forge
+            Vec3 p = point(w, w.dx[i], w.dy[i], w.df[i]);
+            for (int bx = (int) Math.floor(p.x - h); bx <= (int) Math.floor(p.x + h); bx++) {
+                for (int by = (int) Math.floor(p.y - h); by <= (int) Math.floor(p.y + h); by++) {
+                    for (int bz = (int) Math.floor(p.z - h); bz <= (int) Math.floor(p.z + h); bz++) {
+                        BlockPos bp = new BlockPos(bx, by, bz);
+                        if (!w.checked.add(bp.asLong())) continue;                    // each block is handled once
+                        BlockState state = w.level.getBlockState(bp);
+                        if (state.isAir()) { w.checked.remove(bp.asLong()); continue; }
+                        if (!state.getFluidState().isEmpty()) continue;               // the slash flies through water and lava
+                        float hardness = state.getDestroySpeed(w.level, bp);
+                        if (hardness < 0) continue;                                   // bedrock and other unbreakable blocks
+                        if (state.is(SoulbladeMod.SOUL_ANVIL)) continue;              // never break the forge
+                        if (hearts < EnergyRules.BREAK_MIN_HEARTS + hardness * EnergyRules.BREAK_HEARTS_PER_HARDNESS) continue;
 
-            double needHearts = EnergyRules.BREAK_MIN_HEARTS + hardness * EnergyRules.BREAK_HEARTS_PER_HARDNESS;
-            if (hearts < needHearts) continue;                                // not powerful enough to break blocks
+                        double cost = EnergyRules.BREAK_BASE_COST + hardness * EnergyRules.BREAK_PER_HARDNESS;
+                        if (!free && spent + cost > available) continue;              // not enough energy for this block
 
-            double cost = EnergyRules.BREAK_BASE_COST + hardness * EnergyRules.BREAK_PER_HARDNESS;
-            if (!free && spent + cost > available) continue;                  // not enough energy for this block
-            if (w.level.destroyBlock(bp, w.level.getRandom().nextFloat() < EnergyRules.BLOCK_DROP_CHANCE, owner)) spent += cost;
+                        // only 5% drop; the rest vanish quietly, which also keeps big cuts from lagging
+                        boolean broke = w.level.getRandom().nextFloat() < EnergyRules.BLOCK_DROP_CHANCE
+                                ? w.level.destroyBlock(bp, true, owner)
+                                : w.level.removeBlock(bp, false);
+                        if (broke) spent += cost;
+                    }
+                }
+            }
         }
 
         if (!free && spent > 0) {
@@ -319,7 +351,7 @@ public final class SlashWaves {
             double along = to.dot(w.dir);
             if (along > 1.8 || along < -(w.extent * 0.4 + 1.5)) continue;
             double px = to.dot(w.right), py = to.dot(w.up);
-            double tol = 1.2 + e.getBbWidth() / 2.0;
+            double tol = Math.max(0.5, Math.min(1.2, w.size * 0.6)) + e.getBbWidth() / 2.0;
             boolean near = false;
             for (int i = 0; i < w.sx.length - 1 && !near; i++) {
                 near = distToSegment(px, py, w.sx[i], w.sy[i], w.sx[i + 1], w.sy[i + 1]) <= tol;

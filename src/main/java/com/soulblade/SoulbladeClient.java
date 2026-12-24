@@ -111,6 +111,8 @@ public class SoulbladeClient implements ClientModInitializer {
     private static void beginDraw(Minecraft mc) {
         drawing = true;
         STROKE.clear();
+        strokeGap = 4;
+        shownFor = -1;
         mc.mouseHandler.releaseMouse();   // frees the cursor so moving the mouse draws instead of turning the camera
     }
 
@@ -125,12 +127,27 @@ public class SoulbladeClient implements ClientModInitializer {
         }
     }
 
+    private static int strokeGap = 4;                    // pixels between saved points (grows on very long drawings)
+    private static List<double[]> shownCache = List.of();
+    private static int shownFor = -1;
+
     private static void sampleCursor(Minecraft mc) {
         double sx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
         double sy = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
-        if (STROKE.isEmpty()) { STROKE.add(new double[]{sx, sy}); return; }
+        if (STROKE.isEmpty()) { STROKE.add(new double[]{sx, sy}); shownFor = -1; return; }
         double[] last = STROKE.get(STROKE.size() - 1);
-        if (Math.hypot(sx - last[0], sy - last[1]) >= 2.0) STROKE.add(new double[]{sx, sy});
+        if (Math.hypot(sx - last[0], sy - last[1]) < strokeGap) return;
+        STROKE.add(new double[]{sx, sy});
+        shownFor = -1;
+        // a very long scribble gets thinned out, so it never becomes slow to draw
+        if (STROKE.size() > 160) {
+            List<double[]> thinned = new ArrayList<>();
+            for (int i = 0; i < STROKE.size(); i += 2) thinned.add(STROKE.get(i));
+            thinned.add(STROKE.get(STROKE.size() - 1));
+            STROKE.clear();
+            STROKE.addAll(thinned);
+            strokeGap *= 2;
+        }
     }
 
     /** Three-point moving average, keeping both ends. */
@@ -186,7 +203,10 @@ public class SoulbladeClient implements ClientModInitializer {
             minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
         }
         double half = Math.max(maxX - minX, maxY - minY) / 2.0;
-        if (half < 12.0) return null;                       // too small to be a shape
+        if (half < 3.0) return null;                        // basically just a click
+        // The size you draw is the size you get: a drawing 60% of the screen tall (or bigger) is full size.
+        double full = Minecraft.getInstance().getWindow().getGuiScaledHeight() * 0.3;
+        double scale = Math.max(half, full);
         double cx = (minX + maxX) / 2.0, cy = (minY + maxY) / 2.0;
 
         double[] cum = new double[n];
@@ -206,8 +226,8 @@ public class SoulbladeClient implements ClientModInitializer {
             double t = span < 1.0E-9 ? 0 : (target - cum[seg - 1]) / span;
             double x = pts.get(seg - 1)[0] + (pts.get(seg)[0] - pts.get(seg - 1)[0]) * t;
             double y = pts.get(seg - 1)[1] + (pts.get(seg)[1] - pts.get(seg - 1)[1]) * t;
-            out.add((int) Math.round(Math.max(-100, Math.min(100, (x - cx) / half * 100.0))));
-            out.add((int) Math.round(Math.max(-100, Math.min(100, -(y - cy) / half * 100.0))));
+            out.add((int) Math.round(Math.max(-100, Math.min(100, (x - cx) / scale * 100.0))));
+            out.add((int) Math.round(Math.max(-100, Math.min(100, -(y - cy) / scale * 100.0))));
         }
         return out;
     }
@@ -247,6 +267,23 @@ public class SoulbladeClient implements ClientModInitializer {
         polyline(g, line, 2, color);
     }
 
+    /** Like polyline, but puts a square every couple of pixels instead of every pixel (much faster). */
+    private static void fastLine(GuiGraphics g, List<double[]> pts, int thick, int color) {
+        int lo = thick / 2;
+        double[] prev = null;
+        for (double[] p : pts) {
+            if (prev == null) { prev = p; continue; }
+            double dist = Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+            int steps = Math.max(1, (int) Math.ceil(dist / 2.0));
+            for (int i = 1; i <= steps; i++) {
+                int px = (int) (prev[0] + (p[0] - prev[0]) * i / steps) - lo;
+                int py = (int) (prev[1] + (p[1] - prev[1]) * i / steps) - lo;
+                g.fill(px, py, px + thick, py + thick, color);
+            }
+            prev = p;
+        }
+    }
+
     private static void renderDrawOverlay(GuiGraphics g, Minecraft mc) {
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
@@ -254,14 +291,16 @@ public class SoulbladeClient implements ClientModInitializer {
 
         g.fill(0, 0, w, h, 0x38000000);
         String title = "Draw the shape of your slash";
-        String sub = "Let go of G to lock it in, then hold right click to charge";
+        String sub = "Small drawing = small slash. Let go of G to lock it in.";
         g.drawString(mc.font, title, (w - mc.font.width(title)) / 2, 24, WHITE, true);
         g.drawString(mc.font, sub, (w - mc.font.width(sub)) / 2, 36, 0xFFB5BCCB, true);
 
-        List<double[]> shown = smoothStroke(STROKE);
-        polyline(g, shown, 7, 0xFF2A1C00);
-        polyline(g, shown, 4, 0xFFFFD34D);
-        polyline(g, shown, 2, 0xFFFFF2B0);
+        if (shownFor != STROKE.size()) {                    // only redo the smoothing when the drawing changes
+            shownCache = chaikin(average(STROKE, 2), 1);
+            shownFor = STROKE.size();
+        }
+        fastLine(g, shownCache, 6, 0xFF2A1C00);
+        fastLine(g, shownCache, 3, 0xFFFFD34D);
         if (!STROKE.isEmpty()) {
             double[] last = STROKE.get(STROKE.size() - 1);
             g.fill((int) last[0] - 3, (int) last[1] - 3, (int) last[0] + 4, (int) last[1] + 4, 0xFFFFFFFF);
