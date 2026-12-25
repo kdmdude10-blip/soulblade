@@ -3,7 +3,7 @@
   "category": "misc",
   "pattern": [ "NNN", " A ", "OOO" ],
   "key": {
-    "N": "minecraft:netherite_ingot",
+    "N": "minecraft:diamond",
     "A": "minecraft:anvil",
     "O": "minecraft:obsidian"
   },

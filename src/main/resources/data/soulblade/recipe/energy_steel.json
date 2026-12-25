@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "minecraft:netherite_ingot",
+    "minecraft:diamond",
     "minecraft:amethyst_shard",
     "minecraft:amethyst_shard",
     "minecraft:glowstone_dust"

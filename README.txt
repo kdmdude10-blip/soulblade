@@ -41,9 +41,9 @@ SERAPH'S GRACE (the healing sword)
 
 MAKING THE SWORD (the Soul Forge)
   1) Craft the parts at a crafting table:
-     Dragonforged Steel  = Netherite Ingot + 2 Amethyst Shard + Glowstone Dust (shapeless)
+     Dragonforged Steel  = Diamond + 2 Amethyst Shard + Glowstone Dust (shapeless)
      Wyrmhide Grip = Blaze Rod + Black Wool + Amethyst Shard + Iron Ingot (shapeless)
-  2) Craft the Soul Forge: Anvil in the middle, 3 Netherite Ingots on top, 3 Obsidian on the bottom.
+  2) Craft the Soul Forge: Anvil in the middle, 3 Diamonds on top, 3 Obsidian on the bottom.
   3) Place it and right click it with a Nether Star, Dragonforged Steel and Wyrmhide Grip (one at a time).
      Each part floats above it. When all three are there, the sword is forged into your inventory.
      Sneak + right click with an empty hand to take the parts back.
