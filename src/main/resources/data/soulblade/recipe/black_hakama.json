@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [ "BWB", "B B", "B B" ],
+  "key": { "B": "minecraft:black_wool", "W": "minecraft:white_wool" },
+  "result": { "id": "soulblade:black_hakama", "count": 1 }
+}

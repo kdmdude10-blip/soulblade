@@ -37,6 +37,8 @@ public class SoulbladeMod implements ModInitializer {
 
     public static Item SOUL_GREATSWORD;
     public static Item HEAL_SWORD;
+    public static Item BLACK_KIMONO;
+    public static Item BLACK_HAKAMA;
     public static Item MOONLIT_STEEL;
     public static Item MOONLIT_HANDLE;
     public static Item ENERGY_STEEL;
@@ -54,6 +56,10 @@ public class SoulbladeMod implements ModInitializer {
         // Items
         SOUL_GREATSWORD = register("soul_greatsword", SoulGreatsword::new);
         HEAL_SWORD = register("verdant_mender", HealSword::new);
+        BLACK_KIMONO = register("black_kimono", p -> new ClothingItem(p,
+                net.minecraft.world.entity.EquipmentSlot.CHEST, "Worn: natural energy recovery x2"));
+        BLACK_HAKAMA = register("black_hakama", p -> new ClothingItem(p,
+                net.minecraft.world.entity.EquipmentSlot.LEGS, "Matching trousers for the black kimono"));
         MOONLIT_STEEL = register("moonlit_steel", p -> new Item(p.rarity(Rarity.RARE)));
         MOONLIT_HANDLE = register("moonlit_handle", p -> new Item(p.rarity(Rarity.RARE)));
         ENERGY_STEEL = register("energy_steel", p -> new Item(p.rarity(Rarity.RARE)));
@@ -74,7 +80,7 @@ public class SoulbladeMod implements ModInitializer {
                 new BlockItem(SOUL_ANVIL, new Item.Properties().setId(anvilItemKey).useBlockDescriptionPrefix()));
 
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT)
-                .register(entries -> { entries.accept(SOUL_GREATSWORD); entries.accept(HEAL_SWORD); });
+                .register(entries -> { entries.accept(SOUL_GREATSWORD); entries.accept(HEAL_SWORD); entries.accept(BLACK_KIMONO); entries.accept(BLACK_HAKAMA); });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> {
             entries.accept(ENERGY_STEEL);
             entries.accept(ENERGY_HANDLE);

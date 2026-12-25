@@ -21,7 +21,8 @@ public final class EnergyRules {
     public static final int REGEN_STILL_INTERVAL_TICKS = 20;
     public static final int REGEN_SLEEP_INTERVAL_TICKS = 5;
     public static final int STILL_TICKS_NEEDED = 100;
-    public static final int REGEN_AMOUNT = 1;
+    public static final int REGEN_AMOUNT = 2;
+    public static final int KIMONO_MULTIPLIER = 2;      // wearing the black kimono multiplies passive recovery
 
     // ---- Slash charging (all controlled by how long you hold right click) ----
     public static final int MIN_ENERGY_TO_FIRE = 10;    // need at least this much energy to start charging

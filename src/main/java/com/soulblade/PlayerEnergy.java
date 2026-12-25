@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -66,7 +67,9 @@ public record PlayerEnergy(int energy, int kills, boolean unlimited, List<Intege
     public static void regen(ServerPlayer player) {
         PlayerEnergy e = get(player);
         if (e.unlimited) return;
-        set(player, new PlayerEnergy(e.energy + EnergyRules.REGEN_AMOUNT, e.kills, false, e.shape));
+        int amount = EnergyRules.REGEN_AMOUNT;
+        if (player.getItemBySlot(EquipmentSlot.CHEST).is(SoulbladeMod.BLACK_KIMONO)) amount *= EnergyRules.KIMONO_MULTIPLIER;
+        set(player, new PlayerEnergy(e.energy + amount, e.kills, false, e.shape));
     }
 
     public static void setUnlimited(ServerPlayer player, boolean on) {

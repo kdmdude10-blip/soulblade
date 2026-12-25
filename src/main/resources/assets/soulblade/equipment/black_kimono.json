@@ -1,0 +1,6 @@
+{
+  "layers": {
+    "humanoid": [ { "texture": "soulblade:black_kimono" } ],
+    "humanoid_leggings": [ { "texture": "soulblade:black_kimono" } ]
+  }
+}

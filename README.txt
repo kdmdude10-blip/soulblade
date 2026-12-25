@@ -2,8 +2,8 @@ Soulblade - Fabric, Minecraft 1.21.11
 
 ENERGY (percent, no upper limit)
   Kills: farm animals +2, hostile mobs +4, hoglins/piglins +3, endermen +5.
-  Passive recovery (no limit): +1 every 5 s normally, +1 every 1 s after standing still for 5 s,
-  and +1 every 0.25 s while sleeping in a bed.
+  Passive recovery (no limit): +2 every 5 s normally, +2 every 1 s after standing still for 5 s,
+  and +2 every 0.25 s while sleeping in a bed.
   The energy panel is in the top right and only shows while you hold the sword. The white tick marks the 10 energy you need to start charging.
   /soulenergy unlimited    toggles infinite energy for you
   /soulenergy fill         brings you up to 100%
@@ -28,6 +28,12 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
   The slash is a solid blade in the shape you drew: a gold shell that glows brighter toward the front
   with a white-hot core, thickest in the middle and thin at the tips. Your drawing is smoothed into a clean curve.
+
+BLACK KIMONO
+  Worn on the chest it doubles natural energy recovery (+4 instead of +2). The Black Hakama (legs) is the matching
+  bottom half. Crafting table:
+     Kimono = chestplate shape of Black Wool, with White Wool in the very centre
+     Hakama = leggings shape of Black Wool, with White Wool in the top middle
 
 SERAPH'S GRACE (the healing sword)
   Right click a player with it to select / unselect them. Right click the air to heal everyone you have selected
