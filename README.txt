@@ -45,6 +45,17 @@ SERAPH'S GRACE (the healing sword)
      Seraph Hilt  = Gold Ingot, Blue Wool, Gold Ingot in a row, with a Stick under the wool
   The sword itself is made ONLY on the Soul Forge: Golden Apple + Seraph Steel + Seraph Hilt.
 
+BOSS: THE ASHEN SWORDMASTER
+  Survival: right click the Soul Forge with a Wither Skeleton Skull. Creative: /soulboss summon (/soulboss remove).
+  It has 150 hearts and fires slashes after a 1 second warning. Below half health it attacks faster, throws crossed
+  slashes and flash-steps behind you. Reward: Nether Star, Dragonforged Steel, Wyrmhide Grip, 3 Golden Apples,
+  and +100 energy for everyone nearby.
+
+COMPANION (Yuki)
+  /companion summon and /companion dismiss. Follows you and heals 2 hearts every 5 s when you're hurt (also clears
+  harmful effects). Say "Yuki" in chat to talk; "Yuki stay", "Yuki follow", "Yuki heal me". Right click to greet,
+  sneak + right click to stay/follow. Edit config/soulblade-companion.txt to change the name and answers.
+
 MAKING THE SWORD (the Soul Forge)
   1) Craft the parts at a crafting table:
      Dragonforged Steel  = Diamond + 2 Amethyst Shard + Glowstone Dust (shapeless)

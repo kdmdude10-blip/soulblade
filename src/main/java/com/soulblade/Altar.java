@@ -68,10 +68,21 @@ public final class Altar {
         ItemStack held = player.getMainHandItem();
         Part part = Part.of(held);
         // on the client, claim the click for forge parts so a golden apple isn't eaten instead
-        if (level.isClientSide()) return part != null ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        boolean skull = held.is(Items.WITHER_SKELETON_SKULL);
+        if (level.isClientSide()) return part != null || skull ? InteractionResult.SUCCESS : InteractionResult.PASS;
 
         ServerLevel sl = (ServerLevel) level;
         ServerPlayer sp = (ServerPlayer) player;
+
+        // a Wither Skeleton Skull on the forge calls the boss
+        if (skull) {
+            if (BossFight.summon(sl, new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5))) {
+                if (!sp.getAbilities().instabuild) held.shrink(1);
+            } else {
+                sp.displayClientMessage(Component.literal("The Swordmaster is already here."), true);
+            }
+            return InteractionResult.SUCCESS;
+        }
 
         if (part == null) {
             if (held.isEmpty() && sp.isShiftKeyDown()) {

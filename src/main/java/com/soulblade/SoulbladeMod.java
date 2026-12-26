@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
@@ -103,6 +104,28 @@ public class SoulbladeMod implements ModInitializer {
         // The Soul Forge crafting (floating parts)
         UseBlockCallback.EVENT.register(Altar::onUse);
 
+        // Companion: talk in chat; right click to greet, sneak + right click to stay / follow
+        ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) ->
+                Companion.onChat(sender, message.signedContent()));
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+            if (!(player instanceof ServerPlayer owner) || !Companion.isMine(owner, entity)) return InteractionResult.PASS;
+            if (owner.isShiftKeyDown()) Companion.toggleStay(owner);
+            else Companion.greet(owner);
+            return InteractionResult.SUCCESS;
+        });
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("companion")
+                        .then(Commands.literal("summon").executes(ctx -> {
+                            Companion.summon(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("dismiss").executes(ctx -> {
+                            Companion.dismiss(ctx.getSource().getPlayerOrException());
+                            ctx.getSource().sendSuccess(() -> Component.literal("Your companion has gone."), false);
+                            return 1;
+                        }))));
+
         // Seraph's Grace: right click a player with the sword to select / unselect them for healing
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
@@ -115,6 +138,7 @@ public class SoulbladeMod implements ModInitializer {
 
         // Any kill by a player gives that player energy, no sword needed.
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            BossFight.onDeath(entity, source.getEntity());
             if (!(source.getEntity() instanceof ServerPlayer player)) return;
             int gain = EnergyRules.energyFor(entity);
             if (gain > 0) PlayerEnergy.addKill(player, gain);
@@ -123,12 +147,16 @@ public class SoulbladeMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             SlashWaves.clear();
             HealSword.clearCooldowns();
+            BossFight.clear();
+            Companion.clear();
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             SlashWaves.tick(server);
             SwordCharge.tick(server);
             Recovery.tick(server);
+            BossFight.tick(server);
+            Companion.tick(server);
             if (server.getTickCount() % 10 == 0) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                     if (p.getMainHandItem().getItem() instanceof HealSword || p.getOffhandItem().getItem() instanceof HealSword) {
@@ -161,6 +189,31 @@ public class SoulbladeMod implements ModInitializer {
                             }
                             final String text = names.length() == 0 ? "Nobody online is selected." : "Selected: " + names;
                             ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+                            return 1;
+                        }))));
+
+        // /soulboss summon | remove   (creative mode only)
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("soulboss")
+                        .then(Commands.literal("summon").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            if (!p.isCreative()) {
+                                ctx.getSource().sendFailure(Component.literal("Creative mode only. In survival, use a Wither Skeleton Skull on the Soul Forge."));
+                                return 0;
+                            }
+                            boolean ok = BossFight.summon((net.minecraft.server.level.ServerLevel) p.level(),
+                                    p.position().add(p.getLookAngle().x * 6, 0.5, p.getLookAngle().z * 6));
+                            ctx.getSource().sendSuccess(() -> Component.literal(ok ? "The Swordmaster arrives." : "Could not summon (is one already alive?)"), false);
+                            return ok ? 1 : 0;
+                        }))
+                        .then(Commands.literal("remove").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            if (!p.isCreative()) {
+                                ctx.getSource().sendFailure(Component.literal("Creative mode only."));
+                                return 0;
+                            }
+                            BossFight.removeAll((net.minecraft.server.level.ServerLevel) p.level());
+                            ctx.getSource().sendSuccess(() -> Component.literal("Boss removed."), false);
                             return 1;
                         }))));
 

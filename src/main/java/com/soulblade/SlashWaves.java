@@ -42,6 +42,7 @@ public final class SlashWaves {
         int flightTicks;
         ServerLevel level;
         UUID owner;
+        LivingEntity boss;            // set when the Swordmaster fired this one instead of a player
         Vec3 front, dir, right, up;
         double traveled, range, speed, extent;
         double size;                  // how big the drawn shape really is (half width/height in blocks)
@@ -85,6 +86,30 @@ public final class SlashWaves {
 
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
                 SoundSource.PLAYERS, 1.0f, 1.0f);
+    }
+
+    /** The boss version: hurts players only, never breaks blocks. */
+    public static void spawnBoss(ServerLevel level, LivingEntity boss, Vec3 direction, float damage,
+                                 double range, double radius, List<Integer> shape) {
+        Wave w = new Wave();
+        w.id = ++nextId;
+        w.level = level;
+        w.owner = boss.getUUID();
+        w.boss = boss;
+        w.dir = direction.normalize();
+        Vec3 right = w.dir.cross(new Vec3(0, 1, 0));
+        if (right.lengthSqr() < 1.0E-4) right = new Vec3(1, 0, 0);
+        w.right = right.normalize();
+        w.up = w.right.cross(w.dir).normalize();
+        w.range = range;
+        w.damage = damage;
+        w.speed = 0.9;                                   // slow enough to dodge
+        w.flightTicks = Math.min(59, (int) Math.ceil(range / w.speed));
+        w.front = boss.getEyePosition().add(w.dir.scale(1.5)).add(0, -0.3, 0);
+        buildShape(w, shape, radius);
+        spawnBlade(w);
+        ACTIVE.add(w);
+        level.playSound(null, boss.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.5f, 0.7f);
     }
 
     /** Turns the drawn points (-100..100) into blocks, bends the tips back a little (crescent feel) and fills in gaps. */
@@ -252,16 +277,17 @@ public final class SlashWaves {
         Iterator<Wave> it = ACTIVE.iterator();
         while (it.hasNext()) {
             Wave w = it.next();
-            ServerPlayer owner = server.getPlayerList().getPlayer(w.owner);
-            if (owner == null || owner.level() != w.level) { removeBlade(w); it.remove(); continue; }
+            ServerPlayer owner = w.boss == null ? server.getPlayerList().getPlayer(w.owner) : null;
+            LivingEntity attacker = w.boss != null ? w.boss : owner;
+            if (attacker == null || !attacker.isAlive() || attacker.level() != w.level) { removeBlade(w); it.remove(); continue; }
 
             int sub = (int) Math.ceil(w.speed / 0.5);         // half-block steps so nothing is skipped
             double stepLen = w.speed / sub;
             for (int i = 0; i < sub; i++) {
                 w.front = w.front.add(w.dir.scale(stepLen));
                 w.traveled += stepLen;
-                if (BREAK_BLOCKS) breakBlocks(w, owner);
-                damage(w, owner);
+                if (BREAK_BLOCKS && owner != null) breakBlocks(w, owner);
+                damage(w, attacker);
             }
             sparkle(w);
 
@@ -340,11 +366,12 @@ public final class SlashWaves {
         return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
     }
 
-    private static void damage(Wave w, ServerPlayer owner) {
+    private static void damage(Wave w, LivingEntity attacker) {
         double reach = w.extent * 1.5 + 3.0;
         AABB box = new AABB(w.front, w.front).inflate(reach);
         for (LivingEntity e : w.level.getEntitiesOfClass(LivingEntity.class, box,
-                t -> t != owner && t.isAlive() && !owner.isAlliedTo(t))) {
+                t -> t != attacker && t.isAlive() && !attacker.isAlliedTo(t)
+                        && (w.boss == null || t instanceof ServerPlayer))) {
             if (w.hit.contains(e.getUUID())) continue;
             Vec3 to = e.getBoundingBox().getCenter().subtract(w.front);
             double along = to.dot(w.dir);
@@ -358,7 +385,9 @@ public final class SlashWaves {
             if (!near) continue;
 
             w.hit.add(e.getUUID());
-            e.hurtServer(w.level, w.level.damageSources().playerAttack(owner), w.damage);
+            e.hurtServer(w.level, attacker instanceof ServerPlayer sp
+                    ? w.level.damageSources().playerAttack(sp)
+                    : w.level.damageSources().mobAttack(attacker), w.damage);
             e.knockback(Math.min(2.5, 0.5 + w.damage * 0.03), -w.dir.x, -w.dir.z);
         }
     }
