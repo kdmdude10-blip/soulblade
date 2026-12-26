@@ -38,6 +38,7 @@ public class SoulbladeClient implements ClientModInitializer {
 
     private static KeyMapping drawKey;
     private static KeyMapping fastKey;
+    private static KeyMapping flashKey;
     private static boolean lastFast = false;
     private static boolean drawing = false;
     private static final List<double[]> STROKE = new ArrayList<>();   // points in GUI coordinates
@@ -68,7 +69,13 @@ public class SoulbladeClient implements ClientModInitializer {
         fastKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.soulblade.fast_charge", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4, category));
 
+        flashKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.soulblade.flash_step", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, category));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (flashKey.consumeClick()) {
+                if (client.player != null) ClientPlayNetworking.send(new FlashStepPayload());
+            }
             while (drawKey.consumeClick()) { /* we use isDown() below */ }
             if (healCooldown > 0) healCooldown--;
             while (fastKey.consumeClick()) { /* we use isDown() below */ }

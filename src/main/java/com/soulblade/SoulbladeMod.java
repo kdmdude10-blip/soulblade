@@ -96,6 +96,9 @@ public class SoulbladeMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(HealSyncPayload.TYPE, HealSyncPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SetShapePayload.TYPE, SetShapePayload.CODEC);
         PayloadTypeRegistry.playC2S().register(FastChargePayload.TYPE, FastChargePayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(FlashStepPayload.TYPE, FlashStepPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(FlashStepPayload.TYPE,
+                (payload, context) -> FlashStep.use(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(FastChargePayload.TYPE,
                 (payload, context) -> SwordCharge.setFast(context.player().getUUID(), payload.fast()));
         ServerPlayNetworking.registerGlobalReceiver(SetShapePayload.TYPE,
@@ -149,6 +152,7 @@ public class SoulbladeMod implements ModInitializer {
             HealSword.clearCooldowns();
             BossFight.clear();
             Companion.clear();
+            FlashStep.clear();
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {

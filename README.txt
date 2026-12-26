@@ -56,6 +56,10 @@ COMPANION (Yuki)
   harmful effects). Say "Yuki" in chat to talk; "Yuki stay", "Yuki follow", "Yuki heal me". Right click to greet,
   sneak + right click to stay/follow. Edit config/soulblade-companion.txt to change the name and answers.
 
+FLASH STEP
+  Press R to dash up to 8 blocks the way you're facing. Costs 5 energy, 2 s cooldown, stops at walls.
+  Rebind it under Controls -> Soulblade.
+
 MAKING THE SWORD (the Soul Forge)
   1) Craft the parts at a crafting table:
      Dragonforged Steel  = Diamond + 2 Amethyst Shard + Glowstone Dust (shapeless)
