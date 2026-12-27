@@ -4,6 +4,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import com.mojang.serialization.Codec;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -22,6 +28,28 @@ public final class FlashStep {
     public static final int COST = 5;               // energy (free in unlimited mode)
     public static final int COOLDOWN_TICKS = 40;    // 2 seconds
 
+    /** True once you've had one of the swords. Saved with you and kept after death. */
+    public static final AttachmentType<Boolean> LEARNED = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(SoulbladeMod.MOD_ID, "flash_step_learned"),
+            builder -> builder.persistent(Codec.BOOL).copyOnDeath().initializer(() -> Boolean.FALSE));
+
+    /** Unlocks flash step the first time either sword is in your inventory. */
+    public static void tick(MinecraftServer server) {
+        if (server.getTickCount() % 10 != 0) return;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p.getAttachedOrCreate(LEARNED)) continue;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+                ItemStack s = p.getInventory().getItem(i);
+                if (s.is(SoulbladeMod.SOUL_GREATSWORD) || s.is(SoulbladeMod.HEAL_SWORD)) {
+                    p.setAttached(LEARNED, Boolean.TRUE);
+                    p.sendSystemMessage(Component.literal("You've learned Flash Step! Press R to use it.")
+                            .withStyle(ChatFormatting.AQUA));
+                    break;
+                }
+            }
+        }
+    }
+
     private static final Map<UUID, Integer> READY_AT = new HashMap<>();
 
     public static void clear() { READY_AT.clear(); }
@@ -31,6 +59,12 @@ public final class FlashStep {
         ServerLevel level = (ServerLevel) p.level();
         int now = level.getServer().getTickCount();
         if (now < READY_AT.getOrDefault(p.getUUID(), 0)) return;
+
+        if (!p.getAttachedOrCreate(LEARNED)) {
+            p.displayClientMessage(Component.literal("Touch one of the swords first to learn Flash Step")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return;
+        }
 
         PlayerEnergy e = PlayerEnergy.get(p);
         if (!e.unlimited() && e.energy() < COST) {

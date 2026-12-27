@@ -32,6 +32,10 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Your spirit companion (an allay carrying the healing sword). It follows you, heals you,
@@ -61,29 +65,48 @@ public final class Companion {
         dismiss(p);
         UUID id = UUID.randomUUID();
         long a = id.getMostSignificantBits(), b = id.getLeastSignificantBits();
-        String cmd = String.format(Locale.ROOT,
-                "summon minecraft:allay %.2f %.2f %.2f {UUID:[I;%d,%d,%d,%d],CustomName:\"%s\",CustomNameVisible:1b,"
-                        + "PersistenceRequired:1b,Invulnerable:1b,CanPickUpLoot:0b,"
-                        + "equipment:{mainhand:{id:\"soulblade:verdant_mender\",count:1}},drop_chances:{mainhand:0f}}",
-                p.getX(), p.getY() + 1.0, p.getZ(),
-                (int) (a >> 32), (int) a, (int) (b >> 32), (int) b,
-                name().replace("\"", "") + TAG_NAME);
-        if (Cmd.run((ServerLevel) p.level(), p.position(), cmd) > 0) p.setAttached(TYPE, id.toString());
+        String who = name().replace("\"", "") + TAG_NAME;
+        String common = String.format(Locale.ROOT,
+                "UUID:[I;%d,%d,%d,%d],CustomName:\"%s\",CustomNameVisible:1b,Invulnerable:1b,"
+                        + "equipment:{mainhand:{id:\"soulblade:verdant_mender\",count:1}}",
+                (int) (a >> 32), (int) a, (int) (b >> 32), (int) b, who);
+        String at = String.format(Locale.ROOT, "%.2f %.2f %.2f", p.getX(), p.getY(), p.getZ());
+        // a person-shaped mannequin with her own skin; if that fails, the little flying spirit
+        int ok = Cmd.run((ServerLevel) p.level(), p.position(), "summon minecraft:mannequin " + at
+                + " {profile:{texture:\"soulblade:entity/companion/yuki\",model:\"slim\"},hide_description:1b," + common + "}");
+        if (ok <= 0) {
+            ok = Cmd.run((ServerLevel) p.level(), p.position(), "summon minecraft:allay " + at
+                    + " {PersistenceRequired:1b,CanPickUpLoot:0b,drop_chances:{mainhand:0f}," + common + "}");
+        }
+        if (ok > 0) p.setAttached(TYPE, id.toString());
+    }
+
+    /** Walks the mannequin after you (it has no brain of its own). */
+    private static void walk(Entity e, ServerPlayer p) {
+        double d = e.distanceTo(p);
+        e.lookAt(EntityAnchorArgument.Anchor.EYES, p.getEyePosition());
+        if (d > 16.0) { e.teleportTo(p.getX(), p.getY(), p.getZ()); return; }
+        if (d <= 3.0) return;
+        Vec3 to = new Vec3(p.getX() - e.getX(), 0, p.getZ() - e.getZ());
+        if (to.lengthSqr() < 1.0E-4) return;
+        Vec3 step = to.normalize().scale(d > 6.0 ? 0.3 : 0.2);
+        double up = e.horizontalCollision ? 0.5 : 0.0;      // hop up ledges
+        e.move(MoverType.SELF, new Vec3(step.x, up, step.z));
     }
 
     public static void dismiss(ServerPlayer p) {
-        Mob old = find(p);
+        Entity old = find(p);
         if (old != null) old.discard();
         p.setAttached(TYPE, "");
         STAYING.remove(p.getUUID());
     }
 
-    private static Mob find(ServerPlayer p) {
+    private static Entity find(ServerPlayer p) {
         String id = p.getAttachedOrCreate(TYPE);
         if (id.isEmpty()) return null;
         try {
             Entity e = ((ServerLevel) p.level()).getEntity(UUID.fromString(id));
-            return e instanceof Mob m && m.isAlive() ? m : null;
+            return e != null && e.isAlive() ? e : null;
         } catch (IllegalArgumentException ex) {
             return null;
         }
@@ -108,17 +131,22 @@ public final class Companion {
             if (reply != null) say(p, reply);
             if (p.getAttachedOrCreate(TYPE).isEmpty() || !p.isAlive()) continue;
 
-            Mob mob = find(p);
+            Entity mob = find(p);
             if (mob == null) {                       // left behind (or you changed dimension): come back
                 if (t % 100 == 0 && !STAYING.contains(p.getUUID())) summon(p);
                 continue;
             }
-            if (t % 5 == 0 && !STAYING.contains(p.getUUID())) {
-                double d = mob.distanceToSqr(p);
-                if (d > 16.0 * 16.0) mob.teleportTo(p.getX(), p.getY() + 1.0, p.getZ());
-                else if (d > 3.0 * 3.0) mob.getNavigation().moveTo(p, 1.4);
+            boolean stay = STAYING.contains(p.getUUID());
+            if (mob instanceof Mob m) {
+                if (stay) { if (t % 5 == 0) m.getNavigation().stop(); }
+                else if (t % 5 == 0) {
+                    double d = m.distanceToSqr(p);
+                    if (d > 16.0 * 16.0) m.teleportTo(p.getX(), p.getY() + 1.0, p.getZ());
+                    else if (d > 3.0 * 3.0) m.getNavigation().moveTo(p, 1.4);
+                }
+            } else if (!stay) {
+                walk(mob, p);
             }
-            if (STAYING.contains(p.getUUID()) && t % 5 == 0) mob.getNavigation().stop();
 
             if (p.getHealth() < p.getMaxHealth() && t >= NEXT_HEAL.getOrDefault(p.getUUID(), 0)
                     && mob.distanceToSqr(p) < 10.0 * 10.0) {
@@ -134,7 +162,8 @@ public final class Companion {
             for (ServerLevel level : server.getAllLevels()) {
                 List<Entity> strays = new ArrayList<>();
                 for (Entity e : level.getAllEntities()) {
-                    if (e.getType() == EntityType.ALLAY && e.hasCustomName()
+                    if ((e.getType() == EntityType.ALLAY || BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals("mannequin"))
+                            && e.hasCustomName()
                             && e.getName().getString().endsWith(TAG_NAME) && !owned.contains(e.getUUID().toString())) {
                         strays.add(e);
                     }
@@ -144,7 +173,7 @@ public final class Companion {
         }
     }
 
-    private static void heal(ServerPlayer p, Mob mob) {
+    private static void heal(ServerPlayer p, Entity mob) {
         p.heal(HEAL_HEARTS * 2.0f);
         for (MobEffectInstance effect : new ArrayList<>(p.getActiveEffects())) {
             if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) p.removeEffect(effect.getEffect());
@@ -182,7 +211,7 @@ public final class Companion {
 
         if (clean.contains(" stay ") || clean.contains(" wait ")) STAYING.add(p.getUUID());
         if (clean.contains(" follow ") || clean.contains(" come ")) STAYING.remove(p.getUUID());
-        Mob mob = find(p);
+        Entity mob = find(p);
         if (mob != null && (clean.contains(" heal ") || clean.contains(" cure "))) heal(p, mob);
 
         REPLIES.put(p.getUUID(), answer(p, message));

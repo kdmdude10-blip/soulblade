@@ -57,6 +57,7 @@ COMPANION (Yuki)
   sneak + right click to stay/follow. Edit config/soulblade-companion.txt to change the name and answers.
 
 FLASH STEP
+  Unlocks once you've had either sword, and stays unlocked even if you die.
   Press R to dash up to 8 blocks the way you're facing. Costs 5 energy, 2 s cooldown, stops at walls.
   Rebind it under Controls -> Soulblade.
 

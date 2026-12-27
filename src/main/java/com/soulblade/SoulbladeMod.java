@@ -54,6 +54,9 @@ public class SoulbladeMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // register all saved player data up front, so it loads correctly after a restart
+        java.util.List.of(PlayerEnergy.TYPE, HealList.TYPE, Companion.TYPE, FlashStep.LEARNED);
+
         // Items
         SOUL_GREATSWORD = register("soul_greatsword", SoulGreatsword::new);
         HEAL_SWORD = register("verdant_mender", HealSword::new);
@@ -161,6 +164,7 @@ public class SoulbladeMod implements ModInitializer {
             Recovery.tick(server);
             BossFight.tick(server);
             Companion.tick(server);
+            FlashStep.tick(server);
             if (server.getTickCount() % 10 == 0) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                     if (p.getMainHandItem().getItem() instanceof HealSword || p.getOffhandItem().getItem() instanceof HealSword) {
