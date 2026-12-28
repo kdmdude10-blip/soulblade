@@ -141,16 +141,8 @@ public final class Companion {
             CompanionAI.tick(p, t);
             if (t % 20 == 0) fight(p, mob);
             boolean stay = STAYING.contains(p.getUUID());
-            if (mob instanceof Mob m) {
-                if (stay) { if (t % 5 == 0) m.getNavigation().stop(); }
-                else if (t % 5 == 0) {
-                    double d = m.distanceToSqr(p);
-                    if (d > 16.0 * 16.0) m.teleportTo(p.getX(), p.getY() + 1.0, p.getZ());
-                    else if (d > 3.0 * 3.0) m.getNavigation().moveTo(p, 1.4);
-                }
-            } else if (!stay) {
-                walk(mob, p);
-            }
+            if (!stay) CompanionBrain.act(p, mob, t);
+            else if (mob instanceof Mob m && t % 5 == 0) m.getNavigation().stop();
 
             if (p.getHealth() < p.getMaxHealth() && t >= NEXT_HEAL.getOrDefault(p.getUUID(), 0)
                     && mob.distanceToSqr(p) < 10.0 * 10.0) {

@@ -23,7 +23,7 @@ THE SLASH (gold cleave) - controlled by how long you hold right click
   FAST CHARGE: hold mouse button 4 (the side button) while charging and the hold time runs twice as fast.
   You can rebind it under Controls -> Soulblade.
   BREAKING BLOCKS: once the slash hits for 8 hearts (a 2 second hold) it breaks the blocks it passes through.
-  Weaker slashes break nothing. Only 5% of the broken blocks drop as items. Every block it breaks takes a little energy (0.01 for normal blocks like dirt or stone, 0.04 for very tough ones like obsidian).
+  Weaker slashes break nothing. Cut blocks drop nothing and grow back after 10 minutes (chests and other containers are never cut). Every block it breaks takes a little energy (0.01 for normal blocks like dirt or stone, 0.04 for very tough ones like obsidian).
   When you run out of energy it keeps flying and hurting things but stops breaking blocks.
   Bedrock and the Soul Forge are never broken. Unlimited mode breaks blocks for free.
   The slash is a solid blade in the shape you drew: a gold shell that glows brighter toward the front
@@ -60,6 +60,9 @@ FLASH STEP
   Unlocks once you've had either sword, and stays unlocked even if you die.
   Press R to dash up to 8 blocks the way you're facing. Costs 5 energy, 2 s cooldown, stops at walls.
   Rebind it under Controls -> Soulblade.
+
+COMPANION BEHAVIOUR
+  On her own she chases monsters, explores a little, and gets jealous of villagers, pets and other players.
 
 REAL AI FOR THE COMPANION
   Summon her once and say something: config/soulblade-ai.txt is created. Put your OpenRouter key after api_key:.

@@ -155,6 +155,8 @@ public class SoulbladeMod implements ModInitializer {
             HealSword.clearCooldowns();
             BossFight.clear();
             Companion.clear();
+            CompanionBrain.clear();
+            BlockRegen.restoreAll();
             FlashStep.clear();
         });
 
@@ -164,6 +166,7 @@ public class SoulbladeMod implements ModInitializer {
             Recovery.tick(server);
             BossFight.tick(server);
             Companion.tick(server);
+            BlockRegen.tick(server);
             FlashStep.tick(server);
             if (server.getTickCount() % 10 == 0) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {

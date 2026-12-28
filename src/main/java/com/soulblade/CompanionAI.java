@@ -109,7 +109,9 @@ public final class CompanionAI {
 
         String name = Companion.name();
         String system = "You are " + name + ", the player's companion inside Minecraft. " + setting("personality", "Friendly.")
-                + " Reply in character in at most two short sentences of plain text. You follow them, heal them and "
+                + " You are playfully, comically possessive of them: a bit jealous of villagers, pets and other players. "
+                + "Keep it lighthearted and about the game; never guilt-trip, threaten, or discourage real friends or breaks. "
+                + "Reply in character in at most two short sentences of plain text. You follow them, heal them and "
                 + "help fight monsters. Player: " + p.getName().getString() + ", " + (int) Math.ceil(p.getHealth() / 2.0f)
                 + " hearts, " + PlayerEnergy.get(p).energy() + " energy (the mod's power for sword slashes).\n"
                 + "What you remember about them:\n" + String.join("\n", memories(p)) + "\n"

@@ -341,10 +341,10 @@ public final class SlashWaves {
                         double cost = hardness >= EnergyRules.TOUGH_HARDNESS ? EnergyRules.BREAK_COST_TOUGH : EnergyRules.BREAK_COST;
                         if (!free && spent + cost > available) continue;              // not enough energy for this block
 
-                        // only 5% drop; the rest vanish quietly, which also keeps big cuts from lagging
-                        boolean broke = w.level.getRandom().nextFloat() < EnergyRules.BLOCK_DROP_CHANCE
-                                ? w.level.destroyBlock(bp, true, owner)
-                                : w.level.removeBlock(bp, false);
+                        if (state.hasBlockEntity()) continue;                          // leave chests etc. alone
+                        // no drops: the block grows back in 10 minutes
+                        boolean broke = w.level.removeBlock(bp, false);
+                        if (broke) BlockRegen.add(w.level, bp, state);
                         if (broke) spent += cost;
                     }
                 }
