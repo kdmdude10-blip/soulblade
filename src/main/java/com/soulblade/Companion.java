@@ -31,6 +31,8 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -136,6 +138,8 @@ public final class Companion {
                 if (t % 100 == 0 && !STAYING.contains(p.getUUID())) summon(p);
                 continue;
             }
+            CompanionAI.tick(p, t);
+            if (t % 20 == 0) fight(p, mob);
             boolean stay = STAYING.contains(p.getUUID());
             if (mob instanceof Mob m) {
                 if (stay) { if (t % 5 == 0) m.getNavigation().stop(); }
@@ -185,7 +189,31 @@ public final class Companion {
 
     // ------------------------------------------------------------------ talking
 
-    private static void say(ServerPlayer p, String text) {
+    public static void setStay(ServerPlayer p, boolean stay) {
+        if (stay) STAYING.add(p.getUUID()); else STAYING.remove(p.getUUID());
+    }
+
+    public static void healNow(ServerPlayer p) {
+        Entity mob = find(p);
+        if (mob != null) heal(p, mob);
+    }
+
+    /** She defends you: strikes the closest monster near her once a second. */
+    private static void fight(ServerPlayer p, Entity me) {
+        ServerLevel level = (ServerLevel) p.level();
+        LivingEntity closest = null;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, me.getBoundingBox().inflate(4.0),
+                e -> e.isAlive() && e.getType().getCategory() == MobCategory.MONSTER
+                        && e.getType() != EntityType.ENDERMAN && e.getType() != EntityType.ZOMBIFIED_PIGLIN)) {
+            if (closest == null || e.distanceToSqr(me) < closest.distanceToSqr(me)) closest = e;
+        }
+        if (closest == null) return;
+        me.lookAt(EntityAnchorArgument.Anchor.EYES, closest.getEyePosition());
+        if (me instanceof LivingEntity living) living.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        closest.hurtServer(level, level.damageSources().playerAttack(p), 5.0f);
+    }
+
+    public static void say(ServerPlayer p, String text) {
         p.sendSystemMessage(Component.literal("<" + name() + "> ").withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
     }
@@ -207,14 +235,18 @@ public final class Companion {
     public static void onChat(ServerPlayer p, String message) {
         if (p.getAttachedOrCreate(TYPE).isEmpty()) return;
         String clean = clean(message);
-        if (!clean.contains(clean(name()))) return;
+        Entity near = find(p);
+        boolean aloneAndClose = p.level().getServer().getPlayerList().getPlayers().size() == 1
+                && near != null && near.distanceToSqr(p) < 6.0 * 6.0;
+        if (!clean.contains(clean(name())) && !(CompanionAI.enabled() && aloneAndClose)) return;
 
         if (clean.contains(" stay ") || clean.contains(" wait ")) STAYING.add(p.getUUID());
         if (clean.contains(" follow ") || clean.contains(" come ")) STAYING.remove(p.getUUID());
         Entity mob = find(p);
         if (mob != null && (clean.contains(" heal ") || clean.contains(" cure "))) heal(p, mob);
 
-        REPLIES.put(p.getUUID(), answer(p, message));
+        if (CompanionAI.enabled()) CompanionAI.ask(p, message);
+        else REPLIES.put(p.getUUID(), answer(p, message));
     }
 
     private static String clean(String s) {

@@ -61,6 +61,11 @@ FLASH STEP
   Press R to dash up to 8 blocks the way you're facing. Costs 5 energy, 2 s cooldown, stops at walls.
   Rebind it under Controls -> Soulblade.
 
+REAL AI FOR THE COMPANION
+  Summon her once and say something: config/soulblade-ai.txt is created. Put your OpenRouter key after api_key:.
+  Never upload that file. She remembers things in config/soulblade-memory-<id>.txt.
+  Voice: open chat (T) and press Win+H to dictate. Ctrl+B switches the Narrator so her replies are read aloud.
+
 MAKING THE SWORD (the Soul Forge)
   1) Craft the parts at a crafting table:
      Dragonforged Steel  = Diamond + 2 Amethyst Shard + Glowstone Dust (shapeless)
