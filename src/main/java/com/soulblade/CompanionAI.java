@@ -124,7 +124,7 @@ public final class CompanionAI {
 
         JsonObject body = new JsonObject();
         body.addProperty("model", setting("model", "openrouter/auto"));
-        body.addProperty("max_tokens", 300);
+        body.addProperty("max_tokens", 1500);   // some models think first and need the room
         JsonArray messages = new JsonArray();
         messages.add(msg("system", system));
         for (String[] turn : history) messages.add(msg(turn[0], turn[1]));
@@ -146,7 +146,10 @@ public final class CompanionAI {
                     if (player == null) return;
                     String text;
                     try {
-                        if (error != null) throw new IOException(error);
+                        if (error != null) {
+                            Companion.say(player, "(I couldn't connect. Check your internet and try again.)");
+                            return;
+                        }
                         if (response.statusCode() != 200) {
                             Companion.say(player, "(My mind is foggy: error " + response.statusCode()
                                     + ". Check the key, model and credit in soulblade-ai.txt.)");
@@ -155,7 +158,7 @@ public final class CompanionAI {
                         text = JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonArray("choices")
                                 .get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString();
                     } catch (Exception e) {
-                        Companion.say(player, "(I couldn't reach my thoughts just now.)");
+                        Companion.say(player, "(That free model gave me an empty answer. Ask me again.)");
                         return;
                     }
                     deliver(player, history, said, text);

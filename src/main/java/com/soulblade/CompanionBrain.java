@@ -10,6 +10,8 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,6 +31,10 @@ public final class CompanionBrain {
         Vec3 goal;             // where she wants to go, or null to follow / stand
         boolean follow = true;
         int nextJealousLine;
+        Vec3 order;            // a place you told her to go
+        int orderUntil;
+        LivingEntity prey;     // a monster you told her to attack
+        int flashReady;        // tick when she can flash step again
     }
 
     private static final Map<UUID, Mind> MINDS = new HashMap<>();
@@ -39,9 +45,109 @@ public final class CompanionBrain {
 
     public static void clear() { MINDS.clear(); }
 
+    /** Understands spoken orders. Works without the AI. Returns her reply, or null if it wasn't an order. */
+    public static String command(ServerPlayer p, Entity me, String said) {
+        Mind m = MINDS.computeIfAbsent(p.getUUID(), k -> new Mind());
+        int now = p.level().getServer().getTickCount();
+        boolean flash = said.contains(" flash ");
+        if (flash && !said.contains(" north ") && !said.contains(" south ") && !said.contains(" east ")
+                && !said.contains(" west ") && !said.contains(" there ")) {
+            m.order = null;
+            flashStep(me, p.position(), m, now);                  // flash back to you
+            return "Right here!";
+        }
+        boolean move = flash || said.contains(" sprint ") || said.contains(" dash ") || said.contains(" go ") || said.contains(" run ") || said.contains(" walk ") || said.contains(" move ");
+
+        if (said.contains(" attack ") || said.contains(" kill ") || said.contains(" fight ")) {
+            m.prey = null;
+            for (LivingEntity e : ((ServerLevel) p.level()).getEntitiesOfClass(LivingEntity.class,
+                    p.getBoundingBox().inflate(20.0), e -> e.isAlive() && e.getType().getCategory() == MobCategory.MONSTER)) {
+                if (m.prey == null || e.distanceToSqr(p) < m.prey.distanceToSqr(p)) m.prey = e;
+            }
+            if (m.prey == null) return "I don't see any monsters.";
+            m.order = m.prey.position();
+            m.orderUntil = now + 300;
+            return "Leave it to me!";
+        }
+        if (!move) {
+            if (said.contains(" stay ") || said.contains(" wait ") || said.contains(" follow ") || said.contains(" come ")) {
+                m.order = null;
+                m.prey = null;
+            }
+            return null;
+        }
+        int blocks = 10;
+        for (String word : said.trim().split(" ")) {
+            if (word.matches("\\d{1,3}")) blocks = Math.min(30, Integer.parseInt(word));
+        }
+        Vec3 way = said.contains(" north ") ? new Vec3(0, 0, -1) : said.contains(" south ") ? new Vec3(0, 0, 1)
+                : said.contains(" east ") ? new Vec3(1, 0, 0) : said.contains(" west ") ? new Vec3(-1, 0, 0) : null;
+        if (way != null) m.order = me.position().add(way.scale(blocks));
+        else if (said.contains(" there ")) m.order = p.pick(30.0, 0.0f, false).getLocation();
+        else return null;
+        m.prey = null;
+        m.orderUntil = now + 300;
+        if (flash) flashStep(me, m.order, m, now);
+        return "On my way!";
+    }
+
+    /** A quick dash of up to 8 blocks toward the target; stops at walls. 3 second cooldown. */
+    private static void flashStep(Entity me, Vec3 target, Mind m, int now) {
+        if (now < m.flashReady) return;
+        ServerLevel level = (ServerLevel) me.level();
+        Vec3 flat = new Vec3(target.x - me.getX(), 0, target.z - me.getZ());
+        double wanted = Math.min(8.0, flat.length() - 1.0);
+        if (wanted < 2.0) return;
+        flat = flat.normalize();
+        Vec3 move = Vec3.ZERO;
+        for (double d = 0.5; d <= wanted; d += 0.5) {
+            Vec3 next = new Vec3(flat.x * d, move.y, flat.z * d);
+            if (level.noCollision(me, me.getBoundingBox().move(next))) move = next;
+            else if (level.noCollision(me, me.getBoundingBox().move(next.add(0, 1.0, 0)))) move = next.add(0, 1.0, 0);
+            else break;
+        }
+        if (move.horizontalDistance() < 1.0) return;
+        Vec3 to = me.position().add(move);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, me.getX(), me.getY() + 1.0, me.getZ(), 15, 0.3, 0.7, 0.3, 0.02);
+        me.teleportTo(to.x, to.y, to.z);
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, to.x, to.y + 1.0, to.z, 10, 0.3, 0.7, 0.3, 0.02);
+        level.playSound(null, me.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.7f);
+        m.flashReady = now + 60;
+    }
+
+    private static void step(Entity me, Vec3 target, double speed, int t) {
+        me.setSprinting(speed > 0.25);
+        if (me instanceof Mob mob) {
+            if (t % 5 == 0) mob.getNavigation().moveTo(target.x, target.y, target.z, speed * 7.0);
+            return;
+        }
+        Vec3 way = new Vec3(target.x - me.getX(), 0, target.z - me.getZ());
+        if (way.lengthSqr() < 1.0E-4) return;
+        Vec3 s = way.normalize().scale(speed);
+        me.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(target.x, me.getEyeY(), target.z));
+        me.move(MoverType.SELF, new Vec3(s.x, me.horizontalCollision ? 0.5 : 0.0, s.z));
+    }
+
     public static void act(ServerPlayer p, Entity me, int t) {
         Mind m = MINDS.computeIfAbsent(p.getUUID(), k -> new Mind());
         double fromOwner = me.distanceTo(p);
+        if (m.order != null) {                       // doing what you told her
+            if (m.prey != null && m.prey.isAlive()) m.order = m.prey.position();
+            Vec3 flat = new Vec3(m.order.x - me.getX(), 0, m.order.z - me.getZ());
+            boolean preyDead = m.prey != null && !m.prey.isAlive();
+            if (fromOwner > 45.0 || preyDead || t >= m.orderUntil) { m.order = null; m.prey = null; return; }
+            if (flat.length() < 1.5) {
+                if (m.prey == null) {
+                    m.order = null;
+                    Companion.setStay(p, true);
+                    Companion.say(p, "I'm here. Say my name and \"follow\" to call me back.");
+                }
+                return;
+            }
+            if (flat.length() > 9.0) flashStep(me, m.order, m, t);
+            step(me, m.order, 0.42, t);
+            return;
+        }
         if (fromOwner > 18.0) { me.teleportTo(p.getX(), p.getY(), p.getZ()); m.goal = null; return; }
         if (t % 30 == 0) decide(p, me, m, t);
 
@@ -50,19 +156,13 @@ public final class CompanionBrain {
 
         if (target == null || me.position().distanceTo(target) < 1.2) {
             if (t % 5 == 0) me.lookAt(EntityAnchorArgument.Anchor.EYES, p.getEyePosition());
+            me.setSprinting(false);
             if (me instanceof Mob mob && t % 10 == 0) mob.getNavigation().stop();
             return;
         }
-        double speed = fromOwner > 6.0 || p.isSprinting() ? 0.3 : 0.18;
-        if (me instanceof Mob mob) {
-            if (t % 5 == 0) mob.getNavigation().moveTo(target.x, target.y, target.z, speed * 7.0);
-        } else {
-            Vec3 way = new Vec3(target.x - me.getX(), 0, target.z - me.getZ());
-            if (way.lengthSqr() < 1.0E-4) return;
-            Vec3 step = way.normalize().scale(speed);
-            me.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(target.x, me.getEyeY(), target.z));
-            me.move(MoverType.SELF, new Vec3(step.x, me.horizontalCollision ? 0.5 : 0.0, step.z));
-        }
+        if (me.position().distanceTo(target) > 10.0) flashStep(me, target, m, t);
+        double speed = fromOwner > 6.0 || p.isSprinting() ? 0.4 : 0.18;   // sprints to keep up
+        step(me, target, speed, t);
     }
 
     private static void decide(ServerPlayer p, Entity me, Mind m, int t) {

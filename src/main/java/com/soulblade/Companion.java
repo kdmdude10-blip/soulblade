@@ -232,6 +232,15 @@ public final class Companion {
                 && near != null && near.distanceToSqr(p) < 6.0 * 6.0;
         if (!clean.contains(clean(name())) && !(CompanionAI.enabled() && aloneAndClose)) return;
 
+        Entity me = find(p);
+        if (me != null) {
+            String done = CompanionBrain.command(p, me, clean);
+            if (done != null) {
+                STAYING.remove(p.getUUID());
+                REPLIES.put(p.getUUID(), done);
+                return;
+            }
+        }
         if (clean.contains(" stay ") || clean.contains(" wait ")) STAYING.add(p.getUUID());
         if (clean.contains(" follow ") || clean.contains(" come ")) STAYING.remove(p.getUUID());
         Entity mob = find(p);

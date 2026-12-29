@@ -62,6 +62,8 @@ FLASH STEP
   Rebind it under Controls -> Soulblade.
 
 COMPANION BEHAVIOUR
+  Orders: "Yuki run north 15", "Yuki go there" (where you look), "Yuki attack", "Yuki follow", "Yuki stay", "Yuki flash step" (to you), "Yuki flash north".
+  She sprints to keep up and flash steps when she is far behind.
   On her own she chases monsters, explores a little, and gets jealous of villagers, pets and other players.
 
 REAL AI FOR THE COMPANION
