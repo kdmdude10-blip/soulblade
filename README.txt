@@ -62,6 +62,8 @@ FLASH STEP
   Rebind it under Controls -> Soulblade.
 
 COMPANION BEHAVIOUR
+  She finds routes around obstacles and digs through when the detour is long (dug blocks grow back after 10 min).
+  "Yuki stop breaking" / "Yuki you can break". She targets what's attacking you first and heals faster when you're low.
   Orders: "Yuki run north 15", "Yuki go there" (where you look), "Yuki attack", "Yuki follow", "Yuki stay", "Yuki flash step" (to you), "Yuki flash north".
   She sprints to keep up and flash steps when she is far behind.
   On her own she chases monsters, explores a little, and gets jealous of villagers, pets and other players.

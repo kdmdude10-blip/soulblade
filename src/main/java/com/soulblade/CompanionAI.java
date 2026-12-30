@@ -116,7 +116,7 @@ public final class CompanionAI {
                 + " hearts, " + PlayerEnergy.get(p).energy() + " energy (the mod's power for sword slashes).\n"
                 + "What you remember about them:\n" + String.join("\n", memories(p)) + "\n"
                 + "If they tell you something worth remembering, add a final line: REMEMBER: <short fact>. "
-                + "If they ask you to wait, follow or heal them, add a line with [STAY], [FOLLOW] or [HEAL].";
+                + "If they ask you to wait, follow or heal them, add a line with [STAY], [FOLLOW] or [HEAL]. You may also decide for yourself to add [ATTACK] to go after a monster.";
 
         Deque<String[]> history = HISTORY.computeIfAbsent(id, k -> new ArrayDeque<>());
         String said = message != null ? message
@@ -173,7 +173,8 @@ public final class CompanionAI {
             if (line.contains("[STAY]")) Companion.setStay(p, true);
             if (line.contains("[FOLLOW]")) Companion.setStay(p, false);
             if (line.contains("[HEAL]")) Companion.healNow(p);
-            line = line.replace("[STAY]", "").replace("[FOLLOW]", "").replace("[HEAL]", "").trim();
+            if (line.contains("[ATTACK]")) Companion.order(p, " attack ");
+            line = line.replace("[STAY]", "").replace("[FOLLOW]", "").replace("[HEAL]", "").replace("[ATTACK]", "").trim();
             if (!line.isEmpty()) spoken.append(spoken.length() > 0 ? " " : "").append(line);
         }
         if (spoken.length() == 0) return;

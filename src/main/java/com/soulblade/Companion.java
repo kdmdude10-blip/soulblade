@@ -147,7 +147,7 @@ public final class Companion {
             if (p.getHealth() < p.getMaxHealth() && t >= NEXT_HEAL.getOrDefault(p.getUUID(), 0)
                     && mob.distanceToSqr(p) < 10.0 * 10.0) {
                 heal(p, mob);
-                NEXT_HEAL.put(p.getUUID(), t + HEAL_EVERY);
+                NEXT_HEAL.put(p.getUUID(), t + (p.getHealth() < 8.0f ? HEAL_EVERY / 2 : HEAL_EVERY));   // faster when you're badly hurt
             }
         }
 
@@ -183,6 +183,11 @@ public final class Companion {
 
     public static void setStay(ServerPlayer p, boolean stay) {
         if (stay) STAYING.add(p.getUUID()); else STAYING.remove(p.getUUID());
+    }
+
+    public static void order(ServerPlayer p, String words) {
+        Entity me = find(p);
+        if (me != null) CompanionBrain.command(p, me, words);
     }
 
     public static void healNow(ServerPlayer p) {

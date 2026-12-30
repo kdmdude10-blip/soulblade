@@ -1,5 +1,6 @@
 package com.soulblade;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +8,8 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,6 +38,10 @@ public final class CompanionBrain {
         int orderUntil;
         LivingEntity prey;     // a monster you told her to attack
         int flashReady;        // tick when she can flash step again
+        boolean canBreak = true;
+        List<BlockPos> path = new ArrayList<>();
+        int pathAge, mining, stuck, nextWarning;
+        Vec3 lastPos = Vec3.ZERO;
     }
 
     private static final Map<UUID, Mind> MINDS = new HashMap<>();
@@ -49,6 +56,15 @@ public final class CompanionBrain {
     public static String command(ServerPlayer p, Entity me, String said) {
         Mind m = MINDS.computeIfAbsent(p.getUUID(), k -> new Mind());
         int now = p.level().getServer().getTickCount();
+        if (said.contains(" stop breaking ") || said.contains(" don t break ") || said.contains(" no breaking ")) {
+            m.canBreak = false;
+            m.path.clear();
+            return "Okay, I'll walk around things.";
+        }
+        if (said.contains(" you can break ") || said.contains(" break blocks ")) {
+            m.canBreak = true;
+            return "Good. Nothing's keeping me from you.";
+        }
         boolean flash = said.contains(" flash ");
         if (flash && !said.contains(" north ") && !said.contains(" south ") && !said.contains(" east ")
                 && !said.contains(" west ") && !said.contains(" there ")) {
@@ -115,17 +131,65 @@ public final class CompanionBrain {
         m.flashReady = now + 60;
     }
 
-    private static void step(Entity me, Vec3 target, double speed, int t) {
+    private static void step(Entity me, Vec3 target, double speed, int t, Mind m) {
         me.setSprinting(speed > 0.25);
         if (me instanceof Mob mob) {
             if (t % 5 == 0) mob.getNavigation().moveTo(target.x, target.y, target.z, speed * 7.0);
             return;
         }
-        Vec3 way = new Vec3(target.x - me.getX(), 0, target.z - me.getZ());
+        ServerLevel level = (ServerLevel) me.level();
+        BlockPos here = me.blockPosition();
+        if (--m.pathAge <= 0 || m.path.isEmpty()) {          // plan the route again
+            m.path = CompanionPath.find(level, here, BlockPos.containing(target), m.canBreak);
+            m.pathAge = 30;
+        }
+        while (!m.path.isEmpty()) {
+            BlockPos n = m.path.get(0);
+            if (Math.hypot(n.getX() + 0.5 - me.getX(), n.getZ() + 0.5 - me.getZ()) < 0.45
+                    && Math.abs(n.getY() - me.getY()) < 1.0) m.path.remove(0);
+            else break;
+        }
+        BlockPos next = m.path.isEmpty() ? BlockPos.containing(target) : m.path.get(0);
+
+        // something in the way on the chosen route: dig it out (it grows back later)
+        if (m.canBreak) {
+            List<BlockPos> cells = new ArrayList<>(List.of(next.above(), next));
+            if (next.getY() > here.getY()) cells.add(0, here.above(2));
+            for (BlockPos cell : cells) {
+                if (cell.distSqr(here) > 9 || !CompanionPath.breakable(level, cell)) continue;
+                BlockState state = level.getBlockState(cell);
+                if (state.getCollisionShape(level, cell).isEmpty()) continue;
+                me.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(cell));
+                if (m.mining % 4 == 0 && me instanceof LivingEntity living) {
+                    living.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                }
+                if (++m.mining >= 8) {
+                    if (level.removeBlock(cell, false)) BlockRegen.add(level, cell, state);
+                    level.levelEvent(2001, cell, net.minecraft.world.level.block.Block.getId(state));
+                    m.mining = 0;
+                }
+                return;
+            }
+        }
+        m.mining = 0;
+
+        Vec3 way = new Vec3(next.getX() + 0.5 - me.getX(), 0, next.getZ() + 0.5 - me.getZ());
         if (way.lengthSqr() < 1.0E-4) return;
-        Vec3 s = way.normalize().scale(speed);
-        me.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(target.x, me.getEyeY(), target.z));
-        me.move(MoverType.SELF, new Vec3(s.x, me.horizontalCollision ? 0.5 : 0.0, s.z));
+        Vec3 s = way.normalize().scale(Math.min(speed, way.length()));
+        boolean climb = next.getY() > me.getY() + 0.3 || me.horizontalCollision || me.isInWater();
+        me.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(next.getX() + 0.5, me.getEyeY(), next.getZ() + 0.5));
+        me.move(MoverType.SELF, new Vec3(s.x, climb ? 0.45 : 0.0, s.z));
+
+        // not getting anywhere? flash past it, and plan again
+        if (t % 20 == 0) {
+            m.stuck = me.position().distanceToSqr(m.lastPos) < 0.25 ? m.stuck + 1 : 0;
+            m.lastPos = me.position();
+            if (m.stuck >= 2) {
+                m.stuck = 0;
+                m.path.clear();
+                flashStep(me, target, m, t);
+            }
+        }
     }
 
     public static void act(ServerPlayer p, Entity me, int t) {
@@ -145,7 +209,7 @@ public final class CompanionBrain {
                 return;
             }
             if (flat.length() > 9.0) flashStep(me, m.order, m, t);
-            step(me, m.order, 0.42, t);
+            step(me, m.order, 0.42, t, m);
             return;
         }
         if (fromOwner > 18.0) { me.teleportTo(p.getX(), p.getY(), p.getZ()); m.goal = null; return; }
@@ -162,7 +226,14 @@ public final class CompanionBrain {
         }
         if (me.position().distanceTo(target) > 10.0) flashStep(me, target, m, t);
         double speed = fromOwner > 6.0 || p.isSprinting() ? 0.4 : 0.18;   // sprints to keep up
-        step(me, target, speed, t);
+        step(me, target, speed, t, m);
+    }
+
+    private static double danger(LivingEntity e, ServerPlayer p) {
+        double score = e.distanceToSqr(p);
+        if (e instanceof Mob mm && mm.getTarget() == p) score -= 1000;
+        if (e.getType() == EntityType.CREEPER) score -= 500;
+        return score;
     }
 
     private static void decide(ServerPlayer p, Entity me, Mind m, int t) {
@@ -172,9 +243,15 @@ public final class CompanionBrain {
         LivingEntity monster = null, rival = null;
         for (LivingEntity e : near) {
             EntityType<?> type = e.getType();
-            if (type.getCategory() == MobCategory.MONSTER && type != EntityType.ENDERMAN
-                    && type != EntityType.ZOMBIFIED_PIGLIN) {
-                if (monster == null || e.distanceToSqr(p) < monster.distanceToSqr(p)) monster = e;
+            boolean hunting = e instanceof Mob mm && mm.getTarget() == p;
+            if (type.getCategory() == MobCategory.MONSTER
+                    && (hunting || (type != EntityType.ENDERMAN && type != EntityType.ZOMBIFIED_PIGLIN))) {
+                // things attacking you come first, then creepers, then whatever is closest
+                if (monster == null || danger(e, p) < danger(monster, p)) monster = e;
+                if (type == EntityType.CREEPER && t >= m.nextWarning) {
+                    Companion.say(p, "Creeper! Get back, I've got it!");
+                    m.nextWarning = t + 400;
+                }
             } else if ((e instanceof ServerPlayer || type == EntityType.VILLAGER || type == EntityType.WOLF
                     || type == EntityType.CAT) && e.distanceToSqr(p) < 16.0) {
                 rival = e;
