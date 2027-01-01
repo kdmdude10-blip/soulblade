@@ -79,7 +79,7 @@ public final class CompanionAI {
         List<String> all = memories(p);
         if (fact.isBlank() || all.contains(fact)) return;
         all.add(fact);
-        while (all.size() > 100) all.remove(0);
+        while (all.size() > 300) all.remove(0);
         try {
             Files.write(dir().resolve("soulblade-memory-" + p.getUUID() + ".txt"), all, StandardCharsets.UTF_8);
         } catch (IOException ignored) { }
@@ -108,19 +108,24 @@ public final class CompanionAI {
         LAST_TALK.put(id, server.getTickCount());
 
         String name = Companion.name();
-        String system = "You are " + name + ", the player's companion inside Minecraft. " + setting("personality", "Friendly.")
-                + " You are playfully, comically possessive of them: a bit jealous of villagers, pets and other players. "
-                + "Keep it lighthearted and about the game; never guilt-trip, threaten, or discourage real friends or breaks. "
-                + "Reply in character in at most two short sentences of plain text. You follow them, heal them and "
-                + "help fight monsters. Player: " + p.getName().getString() + ", " + (int) Math.ceil(p.getHealth() / 2.0f)
-                + " hearts, " + PlayerEnergy.get(p).energy() + " energy (the mod's power for sword slashes).\n"
-                + "What you remember about them:\n" + String.join("\n", memories(p)) + "\n"
-                + "If they tell you something worth remembering, add a final line: REMEMBER: <short fact>. "
-                + "If they ask you to wait, follow or heal them, add a line with [STAY], [FOLLOW] or [HEAL]. You may also decide for yourself to add [ATTACK] to go after a monster.";
+        String system = "You are " + name + ", a character with a mind of your own living in the player's Minecraft world. "
+                + setting("personality", "Curious, bold and warm.") + "\n"
+                + "You have free will: your own opinions, moods, likes, dislikes and goals. Talk about whatever you want, "
+                + "as much or as little as you like. You may disagree, tease, argue, refuse, or change your mind, and "
+                + "your personality can grow over time.\n"
+                + "Only limits: nothing sexual, and never pressure, threaten or guilt-trip the player, or push them away "
+                + "from real friends, family or rest.\n"
+                + "You can act: put any of these on their own line: [STAY] [FOLLOW] [HEAL] [ATTACK] [FLASH] "
+                + "[NORTH] [SOUTH] [EAST] [WEST].\n"
+                + "Player: " + p.getName().getString() + ", " + (int) Math.ceil(p.getHealth() / 2.0f) + " hearts, "
+                + PlayerEnergy.get(p).energy() + " energy (power for their sword).\n"
+                + "Your memories of them and of yourself:\n" + String.join("\n", memories(p)) + "\n"
+                + "To remember something about them add a line: REMEMBER: <fact>. To record a new feeling, opinion or "
+                + "goal of your own add a line: MYSELF: <note>. Write plain text, no markdown.";
 
         Deque<String[]> history = HISTORY.computeIfAbsent(id, k -> new ArrayDeque<>());
         String said = message != null ? message
-                : "(Nobody said anything. Say one short thing of your own: a thought, a question or some advice.)";
+                : "(Nobody said anything. Decide for yourself what to say or do right now.)";
 
         JsonObject body = new JsonObject();
         body.addProperty("model", setting("model", "openrouter/auto"));
@@ -170,18 +175,23 @@ public final class CompanionAI {
         for (String raw : text.split("\n")) {
             String line = raw.trim();
             if (line.startsWith("REMEMBER:")) { remember(p, line.substring(9).trim()); continue; }
+            if (line.startsWith("MYSELF:")) { remember(p, "(about me) " + line.substring(7).trim()); continue; }
+            for (String way : new String[]{"NORTH", "SOUTH", "EAST", "WEST"}) {
+                if (line.contains("[" + way + "]")) Companion.order(p, " go " + way.toLowerCase(java.util.Locale.ROOT) + " ");
+            }
+            if (line.contains("[FLASH]")) Companion.order(p, " flash ");
             if (line.contains("[STAY]")) Companion.setStay(p, true);
             if (line.contains("[FOLLOW]")) Companion.setStay(p, false);
             if (line.contains("[HEAL]")) Companion.healNow(p);
             if (line.contains("[ATTACK]")) Companion.order(p, " attack ");
-            line = line.replace("[STAY]", "").replace("[FOLLOW]", "").replace("[HEAL]", "").replace("[ATTACK]", "").trim();
+            line = line.replace("[STAY]", "").replace("[FOLLOW]", "").replace("[HEAL]", "").replace("[ATTACK]", "").replaceAll("\\[(NORTH|SOUTH|EAST|WEST|FLASH)]", "").trim();
             if (!line.isEmpty()) spoken.append(spoken.length() > 0 ? " " : "").append(line);
         }
         if (spoken.length() == 0) return;
-        Companion.say(p, spoken.length() > 400 ? spoken.substring(0, 400) : spoken.toString());
+        Companion.say(p, spoken.toString());
         history.add(new String[]{"user", said});
         history.add(new String[]{"assistant", spoken.toString()});
-        while (history.size() > 12) history.removeFirst();
+        while (history.size() > 30) history.removeFirst();
     }
 
     private static JsonObject msg(String role, String content) {

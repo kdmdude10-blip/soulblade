@@ -187,7 +187,10 @@ public final class Companion {
 
     public static void order(ServerPlayer p, String words) {
         Entity me = find(p);
-        if (me != null) CompanionBrain.command(p, me, words);
+        if (me != null) {
+            STAYING.remove(p.getUUID());
+            CompanionBrain.command(p, me, words);
+        }
     }
 
     public static void healNow(ServerPlayer p) {

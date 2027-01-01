@@ -19,10 +19,19 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class CompanionPath {
     private CompanionPath() {}
 
-    private static final int MAX_NODES = 1500;
-    private static final double BREAK_COST = 5.0;
+    private static final int MAX_NODES = 2500;
+    private static final double BREAK_COST = 20.0;   // digging is a last resort
 
     private record Node(BlockPos pos, double cost, double score) {}
+
+    private static void consider(PriorityQueue<Node> queue, Map<BlockPos, BlockPos> from, Map<BlockPos, Double> best,
+                                 Node n, BlockPos next, double extra, BlockPos goal) {
+        double cost = n.cost + 1 + extra;
+        if (cost >= best.getOrDefault(next, Double.MAX_VALUE)) return;
+        best.put(next, cost);
+        from.put(next, n.pos);
+        queue.add(new Node(next, cost, cost + next.distManhattan(goal)));
+    }
 
     public static boolean open(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
@@ -53,8 +62,16 @@ public final class CompanionPath {
         return cost;
     }
 
-    /** A list of places to step, from next to the start up to the goal (or as close as she can get). */
+    /** Walking, hopping and going around come first. She only digs if there is no way there without it. */
     public static List<BlockPos> find(ServerLevel level, BlockPos start, BlockPos goal, boolean canBreak) {
+        List<BlockPos> walk = search(level, start, goal, false);
+        BlockPos end = walk.isEmpty() ? start : walk.get(walk.size() - 1);
+        if (!canBreak || end.distManhattan(goal) <= 3) return walk;
+        return search(level, start, goal, true);
+    }
+
+    /** A list of places to step, from next to the start up to the goal (or as close as she can get). */
+    private static List<BlockPos> search(ServerLevel level, BlockPos start, BlockPos goal, boolean canBreak) {
         PriorityQueue<Node> queue = new PriorityQueue<>((a, b) -> Double.compare(a.score, b.score));
         Map<BlockPos, BlockPos> from = new HashMap<>();
         Map<BlockPos, Double> best = new HashMap<>();
@@ -70,30 +87,31 @@ public final class CompanionPath {
             if (n.pos.distManhattan(goal) <= 1) { closest = n.pos; break; }
             for (int[] side : sides) {
                 BlockPos flat = n.pos.offset(side[0], 0, side[1]);
-                BlockPos next = null;
-                double extra = room(level, flat, canBreak);
-                if (extra >= 0 && ground(level, flat)) {
-                    next = flat;
-                } else {
-                    BlockPos up = flat.above();
-                    double upCost = room(level, up, canBreak);
-                    if (upCost >= 0 && ground(level, up) && open(level, n.pos.above(2))) {
-                        next = up;
-                        extra = upCost + 0.5;
-                    } else if (open(level, flat) && open(level, flat.above())) {
-                        for (int drop = 1; drop <= 3; drop++) {
-                            BlockPos down = flat.below(drop);
-                            if (!open(level, down)) break;
-                            if (ground(level, down)) { next = down; extra = drop * 0.3; break; }
-                        }
+
+                // 1) walk straight on
+                boolean clear = open(level, flat) && open(level, flat.above());
+                if (clear && ground(level, flat)) consider(queue, from, best, n, flat, 0, goal);
+
+                // 2) hop up one block
+                BlockPos up = flat.above();
+                if (open(level, n.pos.above(2)) && open(level, up) && open(level, up.above()) && ground(level, up)) {
+                    consider(queue, from, best, n, up, 0.5, goal);
+                }
+
+                // 3) drop down up to three blocks
+                if (clear && !ground(level, flat)) {
+                    for (int drop = 1; drop <= 3; drop++) {
+                        BlockPos down = flat.below(drop);
+                        if (!open(level, down)) break;
+                        if (ground(level, down)) { consider(queue, from, best, n, down, drop * 0.3, goal); break; }
                     }
                 }
-                if (next == null) continue;
-                double cost = n.cost + 1 + extra;
-                if (cost >= best.getOrDefault(next, Double.MAX_VALUE)) continue;
-                best.put(next, cost);
-                from.put(next, n.pos);
-                queue.add(new Node(next, cost, cost + next.distManhattan(goal)));
+
+                // 4) dig through (expensive)
+                if (canBreak && !clear && ground(level, flat)) {
+                    double extra = room(level, flat, true);
+                    if (extra >= 0) consider(queue, from, best, n, flat, extra, goal);
+                }
             }
         }
 

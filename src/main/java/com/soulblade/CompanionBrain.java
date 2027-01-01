@@ -139,8 +139,10 @@ public final class CompanionBrain {
         }
         ServerLevel level = (ServerLevel) me.level();
         BlockPos here = me.blockPosition();
+        // she may only dig to reach you or a place you sent her, never while wandering
+        boolean dig = m.canBreak && (m.follow || m.order != null);
         if (--m.pathAge <= 0 || m.path.isEmpty()) {          // plan the route again
-            m.path = CompanionPath.find(level, here, BlockPos.containing(target), m.canBreak);
+            m.path = CompanionPath.find(level, here, BlockPos.containing(target), dig);
             m.pathAge = 30;
         }
         while (!m.path.isEmpty()) {
@@ -152,7 +154,7 @@ public final class CompanionBrain {
         BlockPos next = m.path.isEmpty() ? BlockPos.containing(target) : m.path.get(0);
 
         // something in the way on the chosen route: dig it out (it grows back later)
-        if (m.canBreak) {
+        if (dig && !m.path.isEmpty()) {
             List<BlockPos> cells = new ArrayList<>(List.of(next.above(), next));
             if (next.getY() > here.getY()) cells.add(0, here.above(2));
             for (BlockPos cell : cells) {
@@ -176,7 +178,7 @@ public final class CompanionBrain {
         Vec3 way = new Vec3(next.getX() + 0.5 - me.getX(), 0, next.getZ() + 0.5 - me.getZ());
         if (way.lengthSqr() < 1.0E-4) return;
         Vec3 s = way.normalize().scale(Math.min(speed, way.length()));
-        boolean climb = next.getY() > me.getY() + 0.3 || me.horizontalCollision || me.isInWater();
+        boolean climb = next.getY() > me.getY() + 0.1 || me.horizontalCollision || me.isInWater();   // hop
         me.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(next.getX() + 0.5, me.getEyeY(), next.getZ() + 0.5));
         me.move(MoverType.SELF, new Vec3(s.x, climb ? 0.45 : 0.0, s.z));
 
